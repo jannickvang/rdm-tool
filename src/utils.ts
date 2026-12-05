@@ -13,11 +13,11 @@ export function groupNodes(nodes: NodeInfo[]): NodeInfo[][] {
   }
   return groups
 }
-export function nodePorts(group: NodeInfo[], luminex: Snapshot['luminex']): { port: Port; online: boolean; bindingKnown: boolean }[] {
-  const result: { port: Port; online: boolean; bindingKnown: boolean }[] = []
+export function nodePorts(group: NodeInfo[], luminex: Snapshot['luminex']): { port: Port; ip: string; online: boolean; bindingKnown: boolean }[] {
+  const result: { port: Port; ip: string; online: boolean; bindingKnown: boolean }[] = []
   for (const ip of new Set(group.map(node => node.ip))) {
     const nodes = group.filter(node => node.ip === ip)
-    const advertised = nodes.flatMap(node => node.ports.map(port => ({ port, online: node.isOnline, bindingKnown: true })))
+    const advertised = nodes.flatMap(node => node.ports.map(port => ({ port, ip, online: node.isOnline, bindingKnown: true })))
     const apiPorts = luminex?.[ip]?.ports
     if (!apiPorts?.length) { result.push(...advertised); continue }
     for (const api of apiPorts) {
@@ -36,7 +36,7 @@ export function nodePorts(group: NodeInfo[], luminex: Snapshot['luminex']): { po
           activity: match?.port.direction === api.direction ? match.port.activity : undefined,
           artnetUniverse: input ? undefined : address, sacnUniverse: api.protocol === 'sacn' ? api.universe : undefined
         },
-        online: match?.online ?? nodes.some(node => node.isOnline), bindingKnown: !!match
+        ip, online: match?.online ?? nodes.some(node => node.isOnline), bindingKnown: !!match
       })
     }
   }

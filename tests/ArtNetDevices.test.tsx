@@ -22,7 +22,7 @@ it('groups bindings independently of fixtures and updates status and polling err
     interfaces: vi.fn(), snapshot: vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data })),
     onSnapshot: vi.fn(callback => { update = callback; return () => {} }),
     pollArtNet: vi.fn(async () => { throw new Error('Poll failed') }), openArtNetDevices: vi.fn(), openNodeWeb: vi.fn(),
-    onOpenNodes: vi.fn(() => () => {}), connect: vi.fn(), discover: vi.fn(), pollNow: vi.fn(), setIdentify: vi.fn(),
+    onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}), connect: vi.fn(), discover: vi.fn(), pollNow: vi.fn(), setIdentify: vi.fn(),
     setAddress: vi.fn(), setPersonality: vi.fn(), setLabel: vi.fn(), readSensor: vi.fn(), startSacnViewer: vi.fn(),
     stopSacnViewer: vi.fn(), startArtNetViewer: vi.fn(), stopArtNetViewer: vi.fn(), onViewer: vi.fn(),
     openViewer: vi.fn(), setFlicker: vi.fn(), clearTable: vi.fn(), simulateOnline: vi.fn(), simulateAddress: vi.fn()

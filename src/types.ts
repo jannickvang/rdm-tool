@@ -69,6 +69,24 @@ export interface SacnSource {
   synchronized: boolean
 }
 
+export interface UniverseSource {
+  id?: string
+  name: string
+  ip: string
+  origin: 'observed' | 'advertised' | 'configured'
+  priority?: number
+  winner?: boolean
+}
+
+export interface UniverseEntry {
+  universe: number
+  sources: UniverseSource[]
+}
+export interface UniverseCatalogState {
+  entries: UniverseEntry[]
+  error?: string
+}
+
 export interface ViewerState {
   protocol: 'sacn' | 'artnet'
   universe: number
@@ -138,6 +156,9 @@ export interface Bridge {
   startArtNetViewer(universe: number): Promise<void>
   stopArtNetViewer(): Promise<void>
   onViewer(callback: (state: ViewerState) => void): () => void
+  startUniverseCatalog(): Promise<void>
+  stopUniverseCatalog(): Promise<void>
+  onUniverseCatalog(callback: (state: UniverseCatalogState) => void): () => void
   onOpenNodes(callback: () => void): () => void
   openViewer(protocol: 'sacn' | 'artnet'): Promise<void>
   setFlicker(enabled: boolean): Promise<void>

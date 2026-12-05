@@ -10,6 +10,35 @@ export interface SacnPacket {
   values: number[]
 }
 
+export interface SacnDiscoveryPacket {
+  cid: string
+  source: string
+  page: number
+  lastPage: number
+  universes: number[]
+}
+
+export function parseSacnDiscovery(data: Buffer): SacnDiscoveryPacket | undefined {
+  if (data.length < 120 || data.length > 1144 || (data.length - 120) % 2 !== 0 ||
+      data.readUInt16BE(0) !== 0x10 || data.readUInt16BE(2) !== 0 ||
+      !data.subarray(4, 16).equals(Buffer.from('ASC-E1.17\0\0\0', 'ascii'))) return
+  const validLength = (offset: number) => (data.readUInt16BE(offset) & 0xf000) === 0x7000 && (data.readUInt16BE(offset) & 0x0fff) === data.length - offset
+  if (!validLength(16) || !validLength(38) || !validLength(112) ||
+      data.readUInt32BE(18) !== 8 || data.readUInt32BE(40) !== 2 ||
+      data.readUInt32BE(108) !== 0 || data.readUInt32BE(114) !== 1 || data[118] > data[119]) return
+  const universes: number[] = []
+  for (let offset = 120; offset < data.length; offset += 2) {
+    const universe = data.readUInt16BE(offset)
+    if (universe < 1 || universe > 63999 || (universes.length && universe <= universes[universes.length - 1])) return
+    universes.push(universe)
+  }
+  return {
+    cid: data.subarray(22, 38).toString('hex'),
+    source: data.subarray(44, 108).toString('utf8').replace(/\0.*$/s, '').trim() || 'Unnamed source',
+    page: data[118], lastPage: data[119], universes
+  }
+}
+
 export function parseSacn(data: Buffer): SacnPacket | undefined {
   if (data.length < 126 || data.readUInt16BE(0) !== 0x10 || data.readUInt16BE(2) !== 0 || !data.subarray(4, 16).equals(Buffer.from('ASC-E1.17\0\0\0', 'ascii'))) return
   const pduLength = (offset: number) => (data.readUInt16BE(offset) & 0xf000) === 0x7000 && (data.readUInt16BE(offset) & 0x0fff) === data.length - offset

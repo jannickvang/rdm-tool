@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Snapshot, ViewerState } from '../src/types'
+import type { Snapshot, UniverseCatalogState, ViewerState } from '../src/types'
 
 contextBridge.exposeInMainWorld('rdm', {
   interfaces: () => ipcRenderer.invoke('rdm:interfaces'),
@@ -25,6 +25,13 @@ contextBridge.exposeInMainWorld('rdm', {
     const listener = (_event: Electron.IpcRendererEvent, state: ViewerState) => callback(state)
     ipcRenderer.on('viewer:state', listener)
     return () => ipcRenderer.removeListener('viewer:state', listener)
+  },
+  startUniverseCatalog: () => ipcRenderer.invoke('viewer:catalog-start'),
+  stopUniverseCatalog: () => ipcRenderer.invoke('viewer:catalog-stop'),
+  onUniverseCatalog: (callback: (state: UniverseCatalogState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: UniverseCatalogState) => callback(state)
+    ipcRenderer.on('viewer:catalog', listener)
+    return () => ipcRenderer.removeListener('viewer:catalog', listener)
   },
   onOpenNodes: (callback: () => void) => {
     const listener = () => callback()

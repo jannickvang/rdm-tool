@@ -1,8 +1,12 @@
 import dgram from 'node:dgram'
-import { parseSacn, type SacnPacket } from './sacn'
+import { parseSacn, parseSacnDiscovery, type SacnDiscoveryPacket, type SacnPacket } from './sacn'
 
 interface Subscriber {
   receive: (packet: SacnPacket, ip: string) => void
+  fail: (error: Error) => void
+}
+interface DiscoverySubscriber {
+  receive: (packet: SacnDiscoveryPacket, ip: string) => void
   fail: (error: Error) => void
 }
 
@@ -12,6 +16,7 @@ export class SacnReceiver {
   private address = ''
   private pending = 0
   private groups = new Map<number, Set<Subscriber>>()
+  private discovery = new Set<DiscoverySubscriber>()
 
   private close() {
     const socket = this.socket
@@ -19,6 +24,7 @@ export class SacnReceiver {
     this.binding = undefined
     this.address = ''
     this.groups.clear()
+    this.discovery.clear()
     if (socket) {
       try { socket.close() } catch (error) {
         if (!(error instanceof Error) || !('code' in error) || error.code !== 'ERR_SOCKET_DGRAM_NOT_RUNNING') throw error
@@ -27,7 +33,7 @@ export class SacnReceiver {
     }
   }
   private closeIfIdle() {
-    if (!this.pending && !this.groups.size) this.close()
+    if (!this.pending && !this.groups.size && !this.discovery.size) this.close()
   }
   private async bind(address: string) {
     if (this.socket) {
@@ -41,13 +47,18 @@ export class SacnReceiver {
       if (socket !== this.socket) return
       const packet = parseSacn(data)
       if (packet) for (const subscriber of this.groups.get(packet.universe) ?? []) subscriber.receive(packet, remote.address)
+      else {
+        const discovery = parseSacnDiscovery(data)
+        if (discovery) for (const subscriber of this.discovery) subscriber.receive(discovery, remote.address)
+      }
     })
     socket.on('error', error => {
       if (socket !== this.socket) return
       console.error('[sACN viewer]', error)
-      const subscribers = [...this.groups.values()].flatMap(group => [...group])
+      const failures = [...this.groups.values()].flatMap(group => [...group].map(subscriber => subscriber.fail))
+        .concat([...this.discovery].map(subscriber => subscriber.fail))
       this.close()
-      for (const subscriber of subscribers) subscriber.fail(error)
+      for (const fail of failures) fail(error)
     })
     this.binding = new Promise<void>((resolve, reject) => {
       const fail = (error: Error) => reject(error)
@@ -77,6 +88,26 @@ export class SacnReceiver {
           this.groups.delete(universe)
           try { socket.dropMembership(`239.255.${universe >> 8}.${universe & 255}`, address) }
           catch (error) { console.error('[sACN viewer] Failed to leave multicast group:', error) }
+        }
+        this.closeIfIdle()
+      }
+    } finally { this.pending--; this.closeIfIdle() }
+  }
+
+  async subscribeDiscovery(address: string, subscriber: DiscoverySubscriber, active: () => boolean): Promise<() => void> {
+    this.pending++
+    try {
+      await this.bind(address)
+      if (!active()) throw new Error('Viewer was closed')
+      const socket = this.socket
+      if (!socket || this.address !== address) throw new Error('sACN receiver stopped while connecting')
+      if (!this.discovery.size) socket.addMembership('239.255.250.214', address)
+      this.discovery.add(subscriber)
+      return () => {
+        if (!this.discovery.delete(subscriber)) return
+        if (!this.discovery.size && this.socket === socket) {
+          try { socket.dropMembership('239.255.250.214', address) }
+          catch (error) { console.error('[sACN viewer] Failed to leave discovery group:', error) }
         }
         this.closeIfIdle()
       }

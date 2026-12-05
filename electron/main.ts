@@ -5,14 +5,15 @@ import { Controller, interfaces } from './controller'
 import { SacnViewer } from './sacn-viewer'
 import { ArtNetViewer } from './artnet-viewer'
 import { SacnReceiver } from './sacn-receiver'
-import type { ViewerState } from '../src/types'
+import { ArtNetCatalog, SacnCatalog } from './universe-catalog'
+import type { UniverseCatalogState, ViewerState } from '../src/types'
 
 let window: BrowserWindow | null = null
 let mainReady = false
 let pendingNodes = false
 let devicesWindow: BrowserWindow | null = null
 const receiver = new SacnReceiver()
-const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer }>()
+const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer; catalog: SacnCatalog | ArtNetCatalog }>()
 const controller = new Controller(snapshot => {
   for (const id of ['open-sacn-viewer', 'open-artnet-viewer']) {
     const item = Menu.getApplicationMenu()?.getMenuItemById(id)
@@ -20,12 +21,16 @@ const controller = new Controller(snapshot => {
   }
   for (const session of viewers.values()) {
     session.viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
+    session.catalog.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
     if (!session.window.isDestroyed()) session.window.webContents.send('rdm:snapshot', snapshot)
   }
   if (devicesWindow && !devicesWindow.isDestroyed()) devicesWindow.webContents.send('rdm:snapshot', snapshot)
   window?.webContents.send('rdm:snapshot', snapshot)
 }, (data, ip) => {
-  for (const session of viewers.values()) if (session.viewer instanceof ArtNetViewer) session.viewer.receive(data, ip)
+  for (const session of viewers.values()) {
+    if (session.viewer instanceof ArtNetViewer) session.viewer.receive(data, ip)
+    if (session.catalog instanceof ArtNetCatalog) session.catalog.receive(data, ip)
+  }
 })
 
 async function openViewer(protocol: 'sacn' | 'artnet') {
@@ -36,9 +41,13 @@ async function openViewer(protocol: 'sacn' | 'artnet') {
   })
   const publish = (state: ViewerState) => { if (!viewerWindow.isDestroyed()) viewerWindow.webContents.send('viewer:state', state) }
   const viewer = protocol === 'sacn' ? new SacnViewer(publish, receiver) : new ArtNetViewer(publish)
+  const publishCatalog = (state: UniverseCatalogState) => { if (!viewerWindow.isDestroyed()) viewerWindow.webContents.send('viewer:catalog', state) }
+  const catalog = protocol === 'sacn'
+    ? new SacnCatalog(entries => publishCatalog({ entries }), error => publishCatalog({ entries: [], error: error.message }), receiver)
+    : new ArtNetCatalog(entries => publishCatalog({ entries }))
   const id = viewerWindow.webContents.id
-  viewers.set(id, { window: viewerWindow, viewer })
-  viewerWindow.on('closed', () => { viewer.stop(); viewers.delete(id) })
+  viewers.set(id, { window: viewerWindow, viewer, catalog })
+  viewerWindow.on('closed', () => { viewer.stop(); catalog.stop(); viewers.delete(id) })
   try {
     if (process.env.VITE_DEV_SERVER_URL) {
       const url = new URL(process.env.VITE_DEV_SERVER_URL)
@@ -187,6 +196,19 @@ ipcMain.handle('rdm:sensor', (_, id: unknown, number: unknown) => {
 ipcMain.handle('viewer:open', (event, protocol: unknown) => {
   if (!window || event.sender !== window.webContents || (protocol !== 'sacn' && protocol !== 'artnet')) throw new Error('Invalid viewer request')
   return openViewer(protocol)
+})
+ipcMain.handle('viewer:catalog-start', event => {
+  const session = viewers.get(event.sender.id)
+  if (!session) throw new Error('Invalid viewer')
+  const state = controller.snapshot()
+  const adapter = interfaces().find(item => item.id === state.interfaceId)
+  if (state.mode !== 'network' || !state.connected || !adapter) throw new Error('Select a connected network adapter first')
+  return session.catalog.start(adapter.id, adapter.address)
+})
+ipcMain.handle('viewer:catalog-stop', event => {
+  const session = viewers.get(event.sender.id)
+  if (!session) throw new Error('Invalid viewer')
+  session.catalog.stop()
 })
 ipcMain.handle('viewer:sacn-start', (event, universe: unknown) => {
   if (typeof universe !== 'number') throw new Error('Invalid sACN universe')

@@ -30,7 +30,7 @@ beforeEach(() => {
   setLabel = vi.fn<Bridge['setLabel']>(async () => {})
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify, setAddress: vi.fn(),
@@ -125,6 +125,7 @@ it('starts the sACN viewer, displays values and releases its listener', async ()
   expect(close).toHaveBeenCalledOnce()
   await act(async () => root.render(<div />))
   expect(stop).toHaveBeenCalledOnce()
+  expect(window.rdm.stopUniverseCatalog).toHaveBeenCalledOnce()
 })
 
 it('selects a discovered Art-Net universe and displays the current source', async () => {
@@ -135,11 +136,12 @@ it('selects a discovered Art-Net universe and displays the current source', asyn
   let update!: Parameters<Bridge['onViewer']>[0]
   window.rdm.onViewer = vi.fn(callback => { update = callback; return () => {} })
   const close = vi.fn()
-  await act(async () => root.render(<ViewerModal protocol="artnet" discovered={[0x365]} close={close} />))
+  await act(async () => root.render(<ViewerModal protocol="artnet" discovered={[{ universe: 0x365, sources: [{ name: 'Console', ip: '192.0.2.3', origin: 'observed' }] }]} close={close} />))
   const dialog = container.querySelector('.viewer-window')!
-  const select = dialog.querySelector<HTMLSelectElement>('select')!
-  await act(async () => { select.value = String(0x365); select.dispatchEvent(new Event('change', { bubbles: true })) })
-  await click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Listen')!)
+  const summary = container.querySelector('.viewer-sidebar summary')!
+  expect(summary.textContent).toContain('3:6:5')
+  expect(container.querySelector('.viewer-sidebar')?.textContent).toContain('Console')
+  await act(async () => { summary.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
   expect(window.rdm.startArtNetViewer).toHaveBeenCalledWith(0x365)
   await act(async () => { update({ protocol: 'artnet', universe: 0x365, status: 'live', values: [1, 2], sources: ['Desk'] }) })
   expect(dialog.textContent).toContain('Live · 3:6:5 · Desk')
@@ -147,6 +149,21 @@ it('selects a discovered Art-Net universe and displays the current source', asyn
   expect(close).toHaveBeenCalledOnce()
   await act(async () => root.render(<div />))
   expect(window.rdm.stopArtNetViewer).toHaveBeenCalledOnce()
+})
+
+it('lists sACN discoveries and listens on double-click', async () => {
+  let catalog!: Parameters<Bridge['onUniverseCatalog']>[0]
+  window.rdm.onUniverseCatalog = vi.fn(callback => { catalog = callback; return () => {} })
+  window.rdm.startSacnViewer = vi.fn(async () => {})
+  await act(async () => root.render(<ViewerModal protocol="sacn" discovered={[]} close={vi.fn()} />))
+  await act(async () => { catalog({ entries: [{ universe: 42, sources: [{ name: 'Desk', ip: '192.0.2.10', origin: 'advertised' }] }] }) })
+  const sidebar = container.querySelector('.viewer-sidebar')!
+  expect(sidebar.textContent).toContain('Desk')
+  expect(sidebar.textContent).toContain('192.0.2.10')
+  const summary = sidebar.querySelector('summary')!
+  expect(summary.textContent).toContain('U42')
+  await act(async () => { summary.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+  expect(window.rdm.startSacnViewer).toHaveBeenCalledWith(42)
 })
 
 it('opens independent viewer windows from the toolbar', async () => {
