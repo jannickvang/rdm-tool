@@ -29,7 +29,7 @@ beforeEach(() => {
   setLabel = vi.fn<Bridge['setLabel']>(async () => {})
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(),
+    pollNow: vi.fn(), readSensor: vi.fn(), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify, setAddress: vi.fn(),
@@ -61,6 +61,79 @@ it('shows the requested columns and a read-only mode', async () => {
   expect(rows()[0].cells[4].textContent).toBe('Basic')
   expect(rows()[0].querySelector('select')).toBeNull()
   expect(container.textContent).toContain('POLLING · 60S')
+})
+
+it('opens sensor readings and shows individual read failures', async () => {
+  data.fixtures[0].sensorCount = 2
+  window.rdm.readSensor = vi.fn()
+    .mockResolvedValueOnce({ number: 0, name: 'Temperature', value: 235, unit: 1, prefix: 1 })
+    .mockRejectedValueOnce(new Error('Sensor unsupported'))
+  await render()
+  const popup = await menu(rows()[0])
+  await click(Array.from(popup.querySelectorAll('button')).find(button => button.textContent === 'View sensors')!)
+  const dialog = container.querySelector('[role="dialog"]')!
+  expect(dialog.textContent).toContain('Temperature')
+  expect(dialog.textContent).toContain('235 × 10^-1 °C')
+  expect(dialog.textContent).toContain('Sensor unsupported')
+  expect(window.rdm.readSensor).toHaveBeenCalledTimes(2)
+  await act(async () => { dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  expect(container.querySelector('[role="dialog"]')).toBeNull()
+})
+
+it('distinguishes unknown sensor support from a fixture with no sensors', async () => {
+  data.fixtures[0].sensorCountKnown = false
+  await render()
+  let popup = await menu(rows()[0])
+  await click(Array.from(popup.querySelectorAll('button')).find(button => button.textContent === 'View sensors')!)
+  expect(container.querySelector('[role="dialog"]')?.textContent).toContain('Sensor support is unknown')
+  await click(container.querySelector('[aria-label="Close sensors"]')!)
+  popup = await menu(rows()[1])
+  await click(Array.from(popup.querySelectorAll('button')).find(button => button.textContent === 'View sensors')!)
+  expect(container.querySelector('[role="dialog"]')?.textContent).toContain('does not advertise any sensors')
+  expect(window.rdm.readSensor).not.toHaveBeenCalled()
+})
+
+it('starts the sACN viewer, displays values and releases its listener', async () => {
+  let update!: Parameters<Bridge['onViewer']>[0]
+  window.rdm.snapshot = vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data }))
+  window.rdm.onViewer = vi.fn(callback => { update = callback; return () => {} })
+  window.rdm.startSacnViewer = vi.fn(async () => {})
+  const stop = vi.fn(async () => {})
+  window.rdm.stopSacnViewer = stop
+  await render()
+  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'sACN Viewer')!)
+  const dialog = container.querySelector('[role="dialog"]')!
+  await click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Listen')!)
+  expect(window.rdm.startSacnViewer).toHaveBeenCalledWith(1)
+  await act(async () => { update({ protocol: 'sacn', universe: 1, status: 'live', values: [17, 255], sources: ['Desk'], priority: 100 }) })
+  expect(dialog.textContent).toContain('Live · U1')
+  expect(dialog.querySelectorAll('.viewer-grid div')).toHaveLength(2)
+  expect(dialog.textContent).toContain('255')
+  await act(async () => { update({ protocol: 'sacn', universe: 1, status: 'stale', values: [], sources: [] }) })
+  expect(dialog.textContent).toContain('Stream lost')
+  expect(dialog.querySelector('.viewer-grid')).toBeNull()
+  await click(dialog.querySelector('[aria-label="Close sACN viewer"]')!)
+  expect(stop).toHaveBeenCalledOnce()
+})
+
+it('selects a discovered Art-Net universe and displays the current source', async () => {
+  data.nodes[0].ports[0].protocol = 'artnet'
+  data.nodes[0].ports[0].net = 3
+  data.nodes[0].ports[0].address = 0x65
+  window.rdm.snapshot = vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data }))
+  let update!: Parameters<Bridge['onViewer']>[0]
+  window.rdm.onViewer = vi.fn(callback => { update = callback; return () => {} })
+  await render()
+  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Art-Net Viewer')!)
+  const dialog = container.querySelector('[role="dialog"]')!
+  const select = dialog.querySelector<HTMLSelectElement>('select')!
+  await act(async () => { select.value = String(0x365); select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Listen')!)
+  expect(window.rdm.startArtNetViewer).toHaveBeenCalledWith(0x365)
+  await act(async () => { update({ protocol: 'artnet', universe: 0x365, status: 'live', values: [1, 2], sources: ['Desk'] }) })
+  expect(dialog.textContent).toContain('Live · 3:6:5 · Desk')
+  await click(dialog.querySelector('[aria-label="Close Art-Net viewer"]')!)
+  expect(window.rdm.stopArtNetViewer).toHaveBeenCalledOnce()
 })
 
 it('shows total and online fixture counts in the summary, independent of filters', async () => {

@@ -3,6 +3,39 @@ import os from 'node:os'
 import { Controller } from '../electron/controller'
 import { artRdm, formatUid, opcode, OPCODE, PID, rdmFrame } from '../electron/protocol'
 
+it('reads sensor definition and value through low-priority RDM requests', async () => {
+  const controller = new Controller(() => {})
+  const fixture = controller['state'].fixtures[0]
+  controller['state'].mode = 'network'
+  fixture.sensorCount = 1
+  const definition = Buffer.concat([Buffer.from([0, 0, 1, 0]), Buffer.alloc(9), Buffer.from('Temperature')])
+  const value = Buffer.from([0, 0, 32, 0, 0, 0, 0, 0, 0])
+  let release!: () => void
+  const order: string[] = []
+  const get = vi.fn(async (_id: string, pid: number, _data?: Buffer) => {
+    if (pid === PID.sensorDefinition) {
+      order.push('definition')
+      await new Promise<void>(resolve => { release = resolve })
+      return definition
+    }
+    order.push('value')
+    return value
+  })
+  controller['get'] = get
+  try {
+    const reading = controller.readSensor(fixture.id, 0)
+    await vi.waitFor(() => expect(get).toHaveBeenCalledOnce())
+    const operator = controller['enqueue'](1, async () => { order.push('operator') })
+    release()
+    await expect(reading).resolves.toMatchObject({ name: 'Temperature', value: 32, unit: 1 })
+    await operator
+    expect(order).toEqual(['definition', 'operator', 'value'])
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(get.mock.calls.map(call => call[1])).toEqual([PID.sensorDefinition, PID.sensorValue])
+    await expect(controller.readSensor(fixture.id, 1)).rejects.toThrow('not advertised')
+  } finally { controller['close']() }
+})
+
 it('invalidates cached online status when the selected network adapter disappears', async () => {
   const interfaces = vi.spyOn(os, 'networkInterfaces').mockReturnValue({})
   const publish = vi.fn()

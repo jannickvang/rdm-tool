@@ -2,9 +2,17 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import path from 'node:path'
 import { isIP } from 'node:net'
 import { Controller, interfaces } from './controller'
+import { SacnViewer } from './sacn-viewer'
+import { ArtNetViewer } from './artnet-viewer'
 
 let window: BrowserWindow | null = null
-const controller = new Controller(snapshot => window?.webContents.send('rdm:snapshot', snapshot))
+const viewer = new SacnViewer(state => window?.webContents.send('viewer:state', state))
+const artNetViewer = new ArtNetViewer(state => window?.webContents.send('viewer:state', state))
+const controller = new Controller(snapshot => {
+  viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
+  artNetViewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
+  window?.webContents.send('rdm:snapshot', snapshot)
+}, (data, ip) => artNetViewer.receive(data, ip))
 
 function createWindow() {
   window = new BrowserWindow({
@@ -20,7 +28,7 @@ function createWindow() {
   })
   if (process.env.VITE_DEV_SERVER_URL) void window.loadURL(process.env.VITE_DEV_SERVER_URL)
   else void window.loadFile(path.join(__dirname, '../dist/index.html'))
-  window.on('closed', () => { window = null })
+  window.on('closed', () => { viewer.stop(); artNetViewer.stop(); window = null })
 }
 
 ipcMain.handle('rdm:interfaces', () => interfaces())
@@ -48,6 +56,25 @@ ipcMain.handle('rdm:label', (_, id: string, value: string) => {
   if (typeof id !== 'string' || typeof value !== 'string') throw new Error('Invalid label')
   return controller.setLabel(id, value)
 })
+ipcMain.handle('rdm:sensor', (_, id: unknown, number: unknown) => {
+  if (typeof id !== 'string' || typeof number !== 'number') throw new Error('Invalid sensor request')
+  return controller.readSensor(id, number)
+})
+ipcMain.handle('viewer:sacn-start', (_, universe: unknown) => {
+  if (typeof universe !== 'number') throw new Error('Invalid sACN universe')
+  const state = controller.snapshot()
+  const adapter = interfaces().find(item => item.id === state.interfaceId)
+  if (state.mode !== 'network' || !state.connected || !adapter) throw new Error('Select a connected network adapter first')
+  return viewer.start(universe, adapter.id, adapter.address)
+})
+ipcMain.handle('viewer:sacn-stop', () => viewer.stop())
+ipcMain.handle('viewer:artnet-start', (_, universe: unknown) => {
+  if (typeof universe !== 'number') throw new Error('Invalid Art-Net Port-Address')
+  const state = controller.snapshot()
+  if (state.mode !== 'network' || !state.connected) throw new Error('Select a connected network adapter first')
+  artNetViewer.start(universe, state.interfaceId)
+})
+ipcMain.handle('viewer:artnet-stop', () => artNetViewer.stop())
 ipcMain.handle('rdm:clear', () => controller.clearTable())
 ipcMain.handle('rdm:simulate-online', (_, id: string, online: boolean) => {
   if (typeof id !== 'string' || typeof online !== 'boolean') throw new Error('Invalid simulator command')

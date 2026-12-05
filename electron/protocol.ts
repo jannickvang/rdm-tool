@@ -1,8 +1,14 @@
-import type { NodeInfo, Port } from '../src/types'
+import type { NodeInfo, Port, SensorReading } from '../src/types'
 
 const ID = Buffer.from('Art-Net\0', 'ascii')
-export const OPCODE = { poll: 0x2000, pollReply: 0x2100, todRequest: 0x8000, todData: 0x8100, todControl: 0x8200, rdm: 0x8300, rdmSub: 0x8400 } as const
-export const PID = { deviceInfo: 0x0060, model: 0x0080, manufacturer: 0x0081, label: 0x0082, personality: 0x00e0, personalityDescription: 0x00e1, address: 0x00f0, identify: 0x1000 } as const
+export const OPCODE = { poll: 0x2000, pollReply: 0x2100, dmx: 0x5000, todRequest: 0x8000, todData: 0x8100, todControl: 0x8200, rdm: 0x8300, rdmSub: 0x8400 } as const
+export const PID = { deviceInfo: 0x0060, model: 0x0080, manufacturer: 0x0081, label: 0x0082, personality: 0x00e0, personalityDescription: 0x00e1, address: 0x00f0, sensorDefinition: 0x0200, sensorValue: 0x0201, identify: 0x1000 } as const
+
+export function parseSensor(number: number, definition: Buffer, value: Buffer): SensorReading {
+  if (definition.length < 13 || definition.length > 45 || definition[0] !== number) throw new Error(`Invalid sensor ${number} definition response`)
+  if (value.length !== 9 || value[0] !== number) throw new Error(`Invalid sensor ${number} value response`)
+  return { number, name: definition.subarray(13).toString('utf8').replace(/\0.*$/s, '').trim() || `Sensor ${number}`, unit: definition[2], prefix: definition[3], value: value.readInt16BE(1) }
+}
 
 function header(opcode: number, length: number): Buffer {
   const packet = Buffer.alloc(length)
@@ -15,6 +21,13 @@ function header(opcode: number, length: number): Buffer {
 export function opcode(data: Buffer): number | undefined {
   if (data.length < 10 || !data.subarray(0, 8).equals(ID)) return undefined
   return data.readUInt16LE(8)
+}
+
+export function parseArtDmx(data: Buffer) {
+  if (opcode(data) !== OPCODE.dmx || data.length < 18 || data.readUInt16BE(10) < 14 || data[15] > 127) return
+  const length = data.readUInt16BE(16)
+  if (length < 2 || length > 512 || length % 2 !== 0 || data.length < 18 + length) return
+  return { universe: data[15] * 256 + data[14], sequence: data[12], physical: data[13], values: [...data.subarray(18, 18 + length)] }
 }
 
 export function artPoll(): Buffer {

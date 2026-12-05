@@ -26,7 +26,7 @@ describe('patch modal keyboard behavior', () => {
     root = createRoot(container)
     bridge = {
       openNodeWeb: vi.fn(),
-      pollNow: vi.fn(),
+      pollNow: vi.fn(), readSensor: vi.fn(), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}),
       interfaces: vi.fn(), snapshot: vi.fn(), connect: vi.fn(), discover: vi.fn(),
       setIdentify: vi.fn(async () => {}), setAddress: vi.fn(async () => {}),
       setPersonality: vi.fn(async () => {}), setLabel: vi.fn(), clearTable: vi.fn(),

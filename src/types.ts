@@ -48,6 +48,24 @@ export interface Personality {
   footprint: number
 }
 
+export interface SensorReading {
+  number: number
+  name: string
+  unit: number
+  prefix: number
+  value: number
+}
+
+export interface ViewerState {
+  protocol: 'sacn' | 'artnet'
+  universe: number
+  status: 'waiting' | 'live' | 'stale' | 'error'
+  values: number[]
+  sources: string[]
+  priority?: number
+  error?: string
+}
+
 export interface Fixture {
   id: string
   uid: string
@@ -63,6 +81,7 @@ export interface Fixture {
   personalities: Personality[]
   modesComplete?: boolean
   sensorCount: number
+  sensorCountKnown?: boolean
   identify: boolean
   identifyUncertain?: boolean
   lastSeen: number
@@ -96,6 +115,12 @@ export interface Bridge {
   setAddress(id: string, address: number): Promise<void>
   setPersonality(id: string, personality: number): Promise<void>
   setLabel(id: string, label: string): Promise<void>
+  readSensor(id: string, number: number): Promise<SensorReading>
+  startSacnViewer(universe: number): Promise<void>
+  stopSacnViewer(): Promise<void>
+  startArtNetViewer(universe: number): Promise<void>
+  stopArtNetViewer(): Promise<void>
+  onViewer(callback: (state: ViewerState) => void): () => void
   clearTable(): Promise<void>
   simulateOnline(id: string, online: boolean): Promise<void>
   simulateAddress(id: string, address: number): Promise<void>

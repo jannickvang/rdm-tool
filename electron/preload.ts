@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Snapshot } from '../src/types'
+import type { Snapshot, ViewerState } from '../src/types'
 
 contextBridge.exposeInMainWorld('rdm', {
   interfaces: () => ipcRenderer.invoke('rdm:interfaces'),
@@ -12,6 +12,16 @@ contextBridge.exposeInMainWorld('rdm', {
   setAddress: (id: string, value: number) => ipcRenderer.invoke('rdm:address', id, value),
   setPersonality: (id: string, value: number) => ipcRenderer.invoke('rdm:personality', id, value),
   setLabel: (id: string, value: string) => ipcRenderer.invoke('rdm:label', id, value),
+  readSensor: (id: string, number: number) => ipcRenderer.invoke('rdm:sensor', id, number),
+  startSacnViewer: (universe: number) => ipcRenderer.invoke('viewer:sacn-start', universe),
+  stopSacnViewer: () => ipcRenderer.invoke('viewer:sacn-stop'),
+  startArtNetViewer: (universe: number) => ipcRenderer.invoke('viewer:artnet-start', universe),
+  stopArtNetViewer: () => ipcRenderer.invoke('viewer:artnet-stop'),
+  onViewer: (callback: (state: ViewerState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: ViewerState) => callback(state)
+    ipcRenderer.on('viewer:state', listener)
+    return () => ipcRenderer.removeListener('viewer:state', listener)
+  },
   clearTable: () => ipcRenderer.invoke('rdm:clear'),
   simulateOnline: (id: string, online: boolean) => ipcRenderer.invoke('rdm:simulate-online', id, online),
   simulateAddress: (id: string, address: number) => ipcRenderer.invoke('rdm:simulate-address', id, address),

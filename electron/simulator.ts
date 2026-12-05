@@ -34,7 +34,7 @@ export function simulatorData(): { nodes: NodeInfo[]; fixtures: Fixture[] } {
       uid, nodeIp: nodes[nodeIndex].ip, nodeName: nodes[nodeIndex].shortName,
       port: ports[portIndex], manufacturer, model, label, address,
       footprint: modes[modeIndex][0].footprint, personality: 1,
-      personalities: modes[modeIndex], sensorCount: 0, identify: false,
+      personalities: modes[modeIndex], sensorCount: 0, sensorCountKnown: true, identify: false,
       lastSeen, isOnline: true, patchStatus: 'initial' as const, simulatedOnline: true
     }))
   }

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { artPoll, artRdm, artTodControl, artTodRequest, opcode, OPCODE, parseArtRdm, parsePollReply, parseTodData, rdmFrame } from '../electron/protocol'
+import { artPoll, artRdm, artTodControl, artTodRequest, opcode, OPCODE, parseArtRdm, parsePollReply, parseSensor, parseTodData, rdmFrame } from '../electron/protocol'
+
+it('parses signed sensor values and rejects truncated or mismatched responses', () => {
+  const definition = Buffer.concat([Buffer.from([2, 0, 1, 1]), Buffer.alloc(9), Buffer.from('Temperature')])
+  const value = Buffer.alloc(9)
+  value[0] = 2
+  value.writeInt16BE(-125, 1)
+  expect(parseSensor(2, definition, value)).toEqual({ number: 2, name: 'Temperature', unit: 1, prefix: 1, value: -125 })
+  expect(() => parseSensor(1, definition, value)).toThrow('definition')
+  expect(() => parseSensor(2, definition, value.subarray(0, 4))).toThrow('value')
+  value[0] = 3
+  expect(() => parseSensor(2, definition, value)).toThrow('value')
+})
 
 describe('Art-Net packets', () => {
   it('encodes Poll, TOD request, and flush with fixed fields and lengths', () => {

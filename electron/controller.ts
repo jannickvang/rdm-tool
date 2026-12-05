@@ -2,7 +2,7 @@ import dgram from 'node:dgram'
 import os from 'node:os'
 import { randomBytes } from 'node:crypto'
 import type { Fixture, NetworkInterface, NodeInfo, Port, Snapshot } from '../src/types'
-import { artPoll, artRdm, artTodControl, artTodRequest, opcode, OPCODE, parseArtRdm, parsePollReply, parseTodData, PID, rdmFrame } from './protocol'
+import { artPoll, artRdm, artTodControl, artTodRequest, opcode, OPCODE, parseArtRdm, parsePollReply, parseSensor, parseTodData, PID, rdmFrame } from './protocol'
 import { simulatorData } from './simulator'
 import { readLuminex, verifyLuminexTarget } from './luminex'
 
@@ -62,7 +62,7 @@ export class Controller {
   private initialized = new Set<string>()
   private luminexLoading = new Set<string>()
   private luminexAbort = new AbortController()
-  constructor(private publish: (state: Snapshot) => void) { this.startPolling() }
+  constructor(private publish: (state: Snapshot) => void, private receiveArtDmx?: (data: Buffer, ip: string) => void) { this.startPolling() }
   snapshot(): Snapshot { return structuredClone({ ...this.state, polling: this.polling }) }
   private emit() { this.publish(this.snapshot()) }
   private startPolling() {
@@ -458,6 +458,7 @@ export class Controller {
   }
   private receive(data: Buffer, ip: string) {
     if (this.pending && ip === this.pending.ip) this.pending.datagrams++
+    if (opcode(data) === OPCODE.dmx) { this.receiveArtDmx?.(data, ip); return }
     if (opcode(data) === OPCODE.pollReply) {
       if (!this.discoveryArmed) return
       const node = parsePollReply(data, ip)
@@ -630,6 +631,7 @@ export class Controller {
       f.personality = info[12]
       this.observedAddress(f, info.readUInt16BE(14))
       f.sensorCount = info[18]
+      f.sensorCountKnown = true
       this.initialized.add(id)
       this.emit()
       return info[13]
@@ -678,6 +680,22 @@ export class Controller {
     if (!this.state.connected) throw new Error('Connection unavailable')
     if (this.state.mode === 'simulator' && !this.simulator.fixtures.find(f => f.id === id)?.simulatedOnline) throw new Error('Simulated fixture is offline')
     return fixture
+  }
+  async readSensor(id: string, number: number) {
+    if (!Number.isInteger(number) || number < 0 || number > 254) throw new Error('Invalid sensor number')
+    const fixture = this.available(id)
+    if (number >= fixture.sensorCount) throw new Error('Sensor is not advertised by this fixture')
+    if (this.state.mode !== 'network') throw new Error('Sensors are not available in simulator mode')
+    const route = rdmRoute(fixture)
+    const generation = this.generation
+    const read = (pid: number) => this.enqueue(0, () => {
+      if (generation !== this.generation) throw new Error('Connection or table changed')
+      this.available(id)
+      return this.get(id, pid, Buffer.from([number]), route)
+    })
+    const definition = await read(PID.sensorDefinition)
+    const value = await read(PID.sensorValue)
+    return parseSensor(number, definition, value)
   }
   async setIdentify(id: string, value: boolean) {
     return this.enqueue(1, async () => {
