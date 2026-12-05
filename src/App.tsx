@@ -90,6 +90,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(true)
   const [sort, setSort] = useState<{ key: string; descending: boolean }>({ key: 'label', descending: false })
+  const [draggingFrom, setDraggingFrom] = useState<string | null>(null)
   const report = useCallback((err: unknown) => setError(err instanceof Error ? err.message : String(err)), [])
   useEffect(() => {
     let active = true
@@ -148,6 +149,17 @@ export default function App() {
     window.addEventListener('scroll', scroll, true)
     return () => { document.removeEventListener('mousedown', dismiss); document.removeEventListener('keydown', key); window.removeEventListener('scroll', scroll, true) }
   }, [contextMenu, modeMenuOpen])
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !contextMenu && !labelEdit && !wizard && !nodesOpen) {
+        event.preventDefault()
+        setSelected([])
+        anchor.current = null
+      }
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [contextMenu, labelEdit, wizard, nodesOpen])
   const run = async (action: () => Promise<void>) => {
     try { setError(''); await action() } catch (err) { report(err); throw err }
   }
@@ -210,6 +222,7 @@ export default function App() {
   const toggleAll = () => { anchor.current = null; setSelected(current => allSelected ? current.filter(id => !selectable.some(f => f.id === id)) : [...new Set([...current, ...selectable.map(f => f.id)])]) }
   const selectedIds = selected.filter(id => snapshot.fixtures.some(f => f.id === id))
   const selectedFixtures = selectedIds.flatMap(id => snapshot.fixtures.filter(f => f.id === id))
+  const onlineCount = snapshot.fixtures.filter(f => snapshot.connected && f.isOnline).length
   const canPatch = snapshot.connected && !busy && selectedFixtures.length > 0 && selectedFixtures.every(f => f.isOnline) && !batchChanging && identifyPending.length === 0 && backgroundCount === 0
   const modes = backgroundCount || !snapshot.connected ? [] : sharedModes(selectedFixtures)
   const menuFixture = snapshot.fixtures.find(f => f.id === contextMenu?.fixtureId)
@@ -226,6 +239,15 @@ export default function App() {
     } else {
       setSelected(current => toggle ? current.includes(id) ? current.filter(item => item !== id) : [...current, id] : [id])
       anchor.current = id
+    }
+  }
+  const selectRowRange = (fromId: string, toId: string) => {
+    const start = filtered.findIndex(f => f.id === fromId)
+    const end = filtered.findIndex(f => f.id === toId)
+    if (start >= 0 && end >= 0) {
+      const ids = filtered.slice(Math.min(start, end), Math.max(start, end) + 1).map(f => f.id)
+      setSelected(current => [...new Set([...current, ...ids])])
+      anchor.current = toId
     }
   }
   const changeModes = (mode: number) => {
@@ -297,10 +319,16 @@ export default function App() {
           {backgroundCount > 0 && <div className="background-status" role="status">{backgroundCount} background RDM {backgroundCount === 1 ? 'operation' : 'operations'} pending</div>}
           {backgroundErrors.length > 0 && <div className="error-banner" role="alert"><AlertTriangle size={16} /><div>{backgroundErrors.map((message, index) => <div key={index}>{message}</div>)}</div><button onClick={() => setBackgroundErrors([])} aria-label="Dismiss background errors">×</button></div>}
           <section className="table-section">
-            <div className="table-heading"><div><h2>Fixtures <span>{filtered.length}</span></h2><p>{nodeFilter ? <>Filtered by {nodeFilter.join(', ')} <button className="filter-clear" onClick={() => setNodeFilter(null)}>Clear filter</button></> : 'All discovered RDM devices on your network'}</p></div><div className="table-actions"><div className="search"><Search size={16} /><input placeholder="Search fixtures, nodes, addresses..." value={search} onChange={event => setSearch(event.target.value)} /></div><div className="search"><input aria-label="Filter by universe or protocol" placeholder="Universe / protocol" value={universeFilter} onChange={event => setUniverseFilter(event.target.value)} /></div></div></div>
+            <div className="table-heading"><div><h2>Fixtures <span>{filtered.length}</span> {snapshot.fixtures.length > 0 && <span className="online-count">({onlineCount} online)</span>}</h2><p>{nodeFilter ? <>Filtered by {nodeFilter.join(', ')} <button className="filter-clear" onClick={() => setNodeFilter(null)}>Clear filter</button></> : 'All discovered RDM devices on your network'}</p></div><div className="table-actions"><div className="search"><Search size={16} /><input placeholder="Search fixtures, nodes, addresses..." value={search} onChange={event => setSearch(event.target.value)} /></div><div className="search"><input aria-label="Filter by universe or protocol" placeholder="Universe / protocol" value={universeFilter} onChange={event => setUniverseFilter(event.target.value)} /></div></div></div>
             <div className="table-scroll"><table className="fixtures-table"><thead><tr><th><div className="status-cell"><input type="checkbox" aria-label="Select all visible fixtures" checked={allSelected} disabled={batchChanging} onChange={toggleAll} /> ONLINE STATUS</div></th><th>{header('LABEL', 'label')}</th><th>{header('ADDRESS', 'address')}</th><th>{header('UNIVERSE', 'universe')}</th><th>{header('DMX MODE', 'mode')}</th><th>{header('MANUFACTURER / MODEL', 'model')}</th><th>{header('NODE & PORT', 'node')}</th><th>IDENTIFY</th></tr></thead>
-              <tbody>{filtered.map(f => <tr key={f.id} tabIndex={0} aria-selected={selectedIds.includes(f.id)} className={`${selectedIds.includes(f.id) ? 'selected' : ''} ${!snapshot.connected || !f.isOnline ? 'offline-row' : ''}`}
-                onMouseDown={event => { if (event.shiftKey && !(event.target instanceof Element && event.target.closest('input, button, select, textarea, a, [contenteditable="true"]'))) event.preventDefault() }}
+              <tbody onMouseLeave={() => setDraggingFrom(null)}>{filtered.map(f => <tr key={f.id} tabIndex={0} aria-selected={selectedIds.includes(f.id)} className={`${selectedIds.includes(f.id) ? 'selected' : ''} ${!snapshot.connected || !f.isOnline ? 'offline-row' : ''}`}
+                onMouseDown={event => {
+                  if (event.shiftKey && !(event.target instanceof Element && event.target.closest('input, button, select, textarea, a, [contenteditable="true"]'))) event.preventDefault()
+                  if (event.button === 0 && !(event.target instanceof Element && event.target.closest('input, button, select, textarea, a'))) {
+                    setDraggingFrom(f.id)
+                  }
+                }}
+                onMouseEnter={() => { if (draggingFrom && draggingFrom !== f.id) selectRowRange(draggingFrom, f.id) }}
                 onClick={event => { if (!(event.target instanceof Element) || !event.target.closest('input, button, select, textarea, a')) selectRow(f.id, event.shiftKey, event.metaKey || event.ctrlKey) }}
                 onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); selectRow(f.id, event.shiftKey, event.metaKey || event.ctrlKey) } }}
                 onContextMenu={event => {
