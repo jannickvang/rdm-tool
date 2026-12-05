@@ -8,6 +8,10 @@ import { conflicts, groupNodes, portLabel, universe, universeNumber, universePro
 const initial: Snapshot = { mode: 'simulator', connected: false, interfaceId: '', nodes: [], fixtures: [] }
 const lastInterfaceKey = 'rdm.lastInterface'
 
+function fixtureType(fixture: Fixture): string {
+  return JSON.stringify([fixture.manufacturer.trim(), fixture.model.trim()])
+}
+
 function sharedModes(fixtures: Fixture[]): Personality[] {
   const first = fixtures[0]
   if (!first?.manufacturer.trim() || !first.model.trim() || !first.personalities.length || fixtures.some(f => !f.isOnline || f.modesComplete === false || f.manufacturer !== first.manufacturer || f.model !== first.model)) return []
@@ -68,6 +72,7 @@ export default function App() {
   const [adapter, setAdapter] = useState('')
   const [search, setSearch] = useState('')
   const [universeFilter, setUniverseFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const anchor = useRef<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -197,10 +202,21 @@ export default function App() {
     const value = (group: typeof a) => nodeSort.key === 'name' ? group[0].shortName || group[0].longName || group[0].ip : group[0].ip
     return value(a).localeCompare(value(b), undefined, { numeric: true, sensitivity: 'base' }) * (nodeSort.descending ? -1 : 1)
   }), [nodes, nodeSort])
+  const fixtureTypes = useMemo(() => {
+    const types = new Map<string, string>()
+    for (const fixture of snapshot.fixtures) {
+      const key = fixtureType(fixture)
+      types.set(key, `${fixture.manufacturer.trim() || 'Unknown manufacturer'} / ${fixture.model.trim() || 'Unknown model'}`)
+    }
+    return [...types].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }))
+  }, [snapshot.fixtures])
+  useEffect(() => {
+    if (typeFilter && !fixtureTypes.some(type => type.value === typeFilter)) setTypeFilter('')
+  }, [fixtureTypes, typeFilter])
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
     const uq = universeFilter.toLowerCase().trim()
-    const list = snapshot.fixtures.filter(f => (!nodeFilter || nodeFilter.includes(f.nodeIp)) && [f.manufacturer, f.model, f.label, f.uid, f.nodeName, f.nodeIp, universeProtocol(f.port), universeValue(f.port), Number.isFinite(universeNumber(f.port)) ? String(universeNumber(f.port)) : '', f.address.toString()].some(value => value.toLowerCase().includes(q)) && `${universeProtocol(f.port)} ${universeValue(f.port)} ${Number.isFinite(universeNumber(f.port)) ? universeNumber(f.port) : ''}`.toLowerCase().includes(uq))
+    const list = snapshot.fixtures.filter(f => (!nodeFilter || nodeFilter.includes(f.nodeIp)) && (!typeFilter || fixtureType(f) === typeFilter) && [f.manufacturer, f.model, f.label, f.uid, f.nodeName, f.nodeIp, universeProtocol(f.port), universeValue(f.port), Number.isFinite(universeNumber(f.port)) ? String(universeNumber(f.port)) : '', f.address.toString()].some(value => value.toLowerCase().includes(q)) && `${universeProtocol(f.port)} ${universeValue(f.port)} ${Number.isFinite(universeNumber(f.port)) ? universeNumber(f.port) : ''}`.toLowerCase().includes(uq))
     const get = (f: Fixture): string | number => {
       switch (sort.key) {
         case 'universe': return universeNumber(f.port)
@@ -215,7 +231,7 @@ export default function App() {
       const x = get(a), y = get(b)
       return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * (sort.descending ? -1 : 1)
     })
-  }, [snapshot.fixtures, search, universeFilter, sort, nodeFilter])
+  }, [snapshot.fixtures, search, universeFilter, typeFilter, sort, nodeFilter])
   const toggleSort = (key: string) => setSort(current => ({ key, descending: current.key === key ? !current.descending : false }))
   const selectable = filtered
   const allSelected = selectable.length > 0 && selectable.every(f => selected.includes(f.id))
@@ -297,8 +313,8 @@ export default function App() {
         <div className="content">
           <div className="page-heading"><div><div className="eyebrow">LIGHTING CONTROL / RDM</div><h1>Fixture manager<span>.</span></h1><p>Discover, identify, and patch fixtures across your network.</p></div><button className="button primary" disabled={!canPatch} onClick={() => setWizard(orderedSelection())}><Plus size={16} /> Patch selected <span className="button-count">{selectedIds.length}</span></button></div>
           <div className="stats">
-            <div className="stat"><div className="stat-icon blue"><Network size={17} /></div><div><span>NODES ONLINE</span><strong>{String(nodes.filter(group => group.some(node => node.isOnline)).length).padStart(2, '0')}</strong></div></div>
-            <div className="stat"><div className="stat-icon purple"><Lightbulb size={17} /></div><div><span>FIXTURES FOUND</span><strong>{String(snapshot.fixtures.length).padStart(2, '0')}</strong></div></div>
+            <div className="stat"><div className="stat-icon blue"><Network size={17} /></div><div><span>NODES ONLINE / FOUND</span><strong title={snapshot.connected ? undefined : 'Online status unavailable while disconnected'}>{snapshot.connected ? nodes.filter(group => group.some(node => node.isOnline)).length : '—'}/{nodes.length}</strong></div></div>
+            <div className="stat"><div className="stat-icon purple"><Lightbulb size={17} /></div><div><span>FIXTURES ONLINE / FOUND</span><strong title={snapshot.connected ? undefined : 'Online status unavailable while disconnected'}>{snapshot.connected ? onlineCount : '—'}/{snapshot.fixtures.length}</strong></div></div>
             <div className="stat"><div className="stat-icon green"><CircleDot size={17} /></div><div><span>UNIVERSES</span><strong>{String(new Set(snapshot.fixtures.filter(f => Number.isFinite(universeNumber(f.port))).map(f => `${universeProtocol(f.port)}/${universeNumber(f.port)}`)).size).padStart(2, '0')}</strong></div></div>
             <div className="stat stat-network"><div className="stat-icon amber"><Cable size={17} /></div><div><span>CONNECTION</span><strong className="stat-connection"><span className={`status-dot ${snapshot.connected ? 'online' : ''}`} /> {snapshot.mode === 'simulator' ? 'Simulator' : snapshot.connected ? 'Connected' : 'Disconnected'}</strong></div></div>
           </div>
@@ -319,7 +335,7 @@ export default function App() {
           {backgroundCount > 0 && <div className="background-status" role="status">{backgroundCount} background RDM {backgroundCount === 1 ? 'operation' : 'operations'} pending</div>}
           {backgroundErrors.length > 0 && <div className="error-banner" role="alert"><AlertTriangle size={16} /><div>{backgroundErrors.map((message, index) => <div key={index}>{message}</div>)}</div><button onClick={() => setBackgroundErrors([])} aria-label="Dismiss background errors">×</button></div>}
           <section className="table-section">
-            <div className="table-heading"><div><h2>Fixtures <span>{filtered.length}</span> {snapshot.fixtures.length > 0 && <span className="online-count">({onlineCount} online)</span>}</h2><p>{nodeFilter ? <>Filtered by {nodeFilter.join(', ')} <button className="filter-clear" onClick={() => setNodeFilter(null)}>Clear filter</button></> : 'All discovered RDM devices on your network'}</p></div><div className="table-actions"><div className="search"><Search size={16} /><input placeholder="Search fixtures, nodes, addresses..." value={search} onChange={event => setSearch(event.target.value)} /></div><div className="search"><input aria-label="Filter by universe or protocol" placeholder="Universe / protocol" value={universeFilter} onChange={event => setUniverseFilter(event.target.value)} /></div></div></div>
+            <div className="table-heading"><div><h2>Fixtures <span>{filtered.length}</span></h2><p>{nodeFilter ? <>Filtered by {nodeFilter.join(', ')} <button className="filter-clear" onClick={() => setNodeFilter(null)}>Clear filter</button></> : 'All discovered RDM devices on your network'}</p></div><div className="table-actions"><div className="search"><Search size={16} /><input placeholder="Search fixtures, nodes, addresses..." value={search} onChange={event => setSearch(event.target.value)} /></div><div className="search"><input aria-label="Filter by universe or protocol" placeholder="Universe / protocol" value={universeFilter} onChange={event => setUniverseFilter(event.target.value)} /></div><select className="type-filter" aria-label="Filter by manufacturer and model" value={typeFilter} onChange={event => setTypeFilter(event.target.value)}><option value="">All fixture types</option>{fixtureTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></div></div>
             <div className="table-scroll"><table className="fixtures-table"><thead><tr><th><div className="status-cell"><input type="checkbox" aria-label="Select all visible fixtures" checked={allSelected} disabled={batchChanging} onChange={toggleAll} /> ONLINE STATUS</div></th><th>{header('LABEL', 'label')}</th><th>{header('ADDRESS', 'address')}</th><th>{header('UNIVERSE', 'universe')}</th><th>{header('DMX MODE', 'mode')}</th><th>{header('MANUFACTURER / MODEL', 'model')}</th><th>{header('NODE & PORT', 'node')}</th><th>IDENTIFY</th></tr></thead>
               <tbody onMouseLeave={() => setDraggingFrom(null)}>{filtered.map(f => <tr key={f.id} tabIndex={0} aria-selected={selectedIds.includes(f.id)} className={`${selectedIds.includes(f.id) ? 'selected' : ''} ${!snapshot.connected || !f.isOnline ? 'offline-row' : ''}`}
                 onMouseDown={event => {

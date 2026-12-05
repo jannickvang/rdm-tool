@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { simulatorData } from '../electron/simulator'
 import App from '../src/App'
-import type { LuminexPort } from '../src/types'
+import type { Bridge, LuminexPort } from '../src/types'
 import { installStorage } from './testStorage'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -13,7 +13,8 @@ installStorage()
 it('groups bindings and filters fixtures by the physical node', async () => {
   const data = simulatorData()
   const first = data.nodes[0]
-  data.nodes.push({ ...first, bindIndex: 2, ports: [{ ...first.ports[1], bindIndex: 2 }] })
+  data.nodes.push({ ...first, isOnline: false, bindIndex: 2, ports: [{ ...first.ports[1], bindIndex: 2 }] })
+  data.nodes[1].isOnline = false
   first.ports = [first.ports[0]]
   for (const fixture of data.fixtures.filter(f => f.nodeIp === first.ip && f.port.index === 2)) fixture.port = { ...fixture.port, bindIndex: 2 }
   const ports: LuminexPort[] = [
@@ -25,18 +26,21 @@ it('groups bindings and filters fixtures by the physical node', async () => {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
+  let update!: Parameters<Bridge['onSnapshot']>[0]
   window.rdm = {
     openNodeWeb: vi.fn(),
     pollNow: vi.fn(),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data, luminex: { [first.ip]: { ports, errors: [] } } })),
     interfaces: vi.fn(async () => []),
-    onSnapshot: vi.fn(() => () => {}),
+    onSnapshot: vi.fn(callback => { update = callback; return () => {} }),
     connect: vi.fn(), discover: vi.fn(), setIdentify: vi.fn(), setAddress: vi.fn(),
     setPersonality: vi.fn(), setLabel: vi.fn(), clearTable: vi.fn(),
     simulateOnline: vi.fn(), simulateAddress: vi.fn()
   }
   try {
     await act(async () => { root.render(<App />) })
+    const summary = Array.from(container.querySelectorAll('.stat')).find(stat => stat.textContent?.includes('NODES ONLINE / FOUND'))!
+    expect(summary.querySelector('strong')?.textContent).toBe('1/2')
     const buttons = () => Array.from(container.querySelectorAll('button'))
     await act(async () => { buttons().find(button => button.textContent?.includes('Network Nodes'))!.click() })
     const dialog = container.querySelector('[role="dialog"]')!
@@ -55,6 +59,11 @@ it('groups bindings and filters fixtures by the physical node', async () => {
     expect(container.textContent).toContain('Filtered by 10.0.0.21')
     await act(async () => { buttons().find(button => button.textContent === 'Clear filter')!.click() })
     expect(container.querySelectorAll('tbody tr')).toHaveLength(8)
+    await act(async () => { update({ mode: 'network', connected: false, interfaceId: '', ...data }) })
+    expect(summary.querySelector('strong')?.textContent).toBe('—/2')
+    expect(summary.querySelector('strong')?.title).toContain('unavailable')
+    await act(async () => { update({ mode: 'simulator', connected: true, interfaceId: '', nodes: [], fixtures: [] }) })
+    expect(summary.querySelector('strong')?.textContent).toBe('0/0')
   } finally {
     await act(async () => root.unmount())
     container.remove()

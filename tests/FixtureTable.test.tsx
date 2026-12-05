@@ -63,6 +63,72 @@ it('shows the requested columns and a read-only mode', async () => {
   expect(container.textContent).toContain('POLLING · 60S')
 })
 
+it('shows total and online fixture counts in the summary, independent of filters', async () => {
+  data.fixtures[0].isOnline = false
+  let update!: Parameters<Bridge['onSnapshot']>[0]
+  window.rdm.onSnapshot = vi.fn(callback => { update = callback; return () => {} })
+  await render()
+  const summary = Array.from(container.querySelectorAll('.stat')).find(stat => stat.textContent?.includes('FIXTURES ONLINE / FOUND'))!
+  expect(summary.querySelector('strong')?.textContent).toBe('3/4')
+  expect(container.querySelector('.table-heading')?.textContent).not.toContain('online')
+  const search = container.querySelector<HTMLInputElement>('input[placeholder^="Search fixtures"]')!
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(search, 'no matching fixture')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(rows()).toHaveLength(0)
+  expect(summary.querySelector('strong')?.textContent).toBe('3/4')
+  await act(async () => { update({ mode: 'network', connected: false, interfaceId: '', ...data }) })
+  expect(summary.querySelector('strong')?.textContent).toBe('—/4')
+  expect(summary.querySelector('strong')?.title).toContain('unavailable')
+})
+
+it('filters by distinct manufacturer and model, including unknown types, and updates with discovery', async () => {
+  data.fixtures[0].manufacturer = data.fixtures[1].manufacturer = 'Maker A'
+  data.fixtures[0].model = data.fixtures[1].model = 'Model 1'
+  data.fixtures[2].manufacturer = 'Maker B'
+  data.fixtures[2].model = 'Model 1'
+  data.fixtures[3].manufacturer = ''
+  data.fixtures[3].model = ''
+  let update!: Parameters<Bridge['onSnapshot']>[0]
+  window.rdm.onSnapshot = vi.fn(callback => { update = callback; return () => {} })
+  await render()
+  const select = container.querySelector<HTMLSelectElement>('[aria-label="Filter by manufacturer and model"]')!
+  expect(Array.from(select.options).map(option => option.textContent)).toEqual([
+    'All fixture types', 'Maker A / Model 1', 'Maker B / Model 1', 'Unknown manufacturer / Unknown model'
+  ])
+  const choose = async (label: string) => {
+    const option = Array.from(select.options).find(item => item.textContent === label)!
+    await act(async () => { select.value = option.value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  }
+  await choose('Maker A / Model 1')
+  expect(rows()).toHaveLength(2)
+  expect(rows().every(row => row.cells[5].textContent?.includes('Maker A'))).toBe(true)
+  const universe = container.querySelector<HTMLInputElement>('[aria-label="Filter by universe or protocol"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(universe, 'no universe')
+    universe.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(rows()).toHaveLength(0)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(universe, '')
+    universe.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await choose('Unknown manufacturer / Unknown model')
+  expect(rows()).toHaveLength(1)
+  data.fixtures[3].manufacturer = 'Maker C'
+  data.fixtures[3].model = 'New model'
+  await act(async () => { update({ mode: 'simulator', connected: true, interfaceId: '', ...data, fixtures: [...data.fixtures] }) })
+  expect(select.value).toBe('')
+  expect(rows()).toHaveLength(4)
+  expect(Array.from(select.options).map(option => option.textContent)).toContain('Maker C / New model')
+  await choose('Maker B / Model 1')
+  expect(rows()).toHaveLength(1)
+  await choose('All fixture types')
+  expect(rows()).toHaveLength(4)
+})
+
 it('keeps the fixture controls and selection count without redundant navigation and status bars', async () => {
   await render()
   expect(container.querySelector('.sidebar, .topbar, .bottom-note')).toBeNull()

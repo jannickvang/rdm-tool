@@ -23,6 +23,8 @@
 .node-select, .filter-clear { border: 0; background: none; color: #b7c3ff; padding: 0; text-align: left; }
 .node-select:hover, .filter-clear:hover { text-decoration: underline; }
 .table-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.type-filter { max-width: 240px; height: 35px; padding: 0 10px; border: 1px solid #303642; border-radius: 6px; background: #191e27; color: #e3e7ed; font-size: 11px; }
+.type-filter option { background: #202630; }
 .fixtures-table tbody { user-select: none; -webkit-user-select: none; }
 .fixtures-table tbody input, .fixtures-table tbody textarea, .fixtures-table tbody [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
 .status-cell { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
