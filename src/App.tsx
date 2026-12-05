@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Cable, Check, ChevronDo
 import PatchModal from './PatchModal'
 import SensorModal from './SensorModal'
 import type { Fixture, NetworkInterface, Personality, Snapshot } from './types'
-import { conflicts, groupNodes, portLabel, universe, universeNumber, universeProtocol, universeValue } from './utils'
+import { artNetUniverses, conflicts, groupNodes, portLabel, universe, universeNumber, universeProtocol, universeValue } from './utils'
 
 const initial: Snapshot = { mode: 'simulator', connected: false, interfaceId: '', nodes: [], fixtures: [] }
 const lastInterfaceKey = 'rdm.lastInterface'
@@ -326,7 +326,7 @@ export default function App() {
           <div className="stats">
             <div className="stat"><div className="stat-icon blue"><Network size={17} /></div><div><span>NODES ONLINE / FOUND</span><strong title={snapshot.connected ? undefined : 'Online status unavailable while disconnected'}>{snapshot.connected ? nodes.filter(group => group.some(node => node.isOnline)).length : '—'}/{nodes.length}</strong></div></div>
             <div className="stat"><div className="stat-icon purple"><Lightbulb size={17} /></div><div><span>FIXTURES ONLINE / FOUND</span><strong title={snapshot.connected ? undefined : 'Online status unavailable while disconnected'}>{snapshot.connected ? onlineCount : '—'}/{snapshot.fixtures.length}</strong></div></div>
-            <div className="stat"><div className="stat-icon green"><CircleDot size={17} /></div><div><span>UNIVERSES</span><strong>{String(new Set(snapshot.fixtures.filter(f => Number.isFinite(universeNumber(f.port))).map(f => `${universeProtocol(f.port)}/${universeNumber(f.port)}`)).size).padStart(2, '0')}</strong></div></div>
+            <div className="stat"><div className="stat-icon green"><CircleDot size={17} /></div><div><span>ART-NET UNIVERSES</span><strong title="Unique Art-Net port addresses, including offline devices but excluding disabled inputs">{artNetUniverses(snapshot).length}</strong></div></div>
             <div className="stat stat-network"><div className="stat-icon amber"><Cable size={17} /></div><div><span>CONNECTION</span><strong className="stat-connection"><span className={`status-dot ${snapshot.connected ? 'online' : ''}`} /> {snapshot.mode === 'simulator' ? 'Simulator' : snapshot.connected ? 'Connected' : 'Disconnected'}</strong></div></div>
           </div>
           <div className="control-bar">

@@ -13,6 +13,7 @@ export interface Port {
   address: number
   direction?: 'output' | 'input' | 'off' | 'unknown'
   protocol?: 'artnet' | 'sacn' | 'unknown'
+  activity?: 'disabled' | 'active' | 'idle'
   sacnUniverse?: number
   artnetUniverse?: number
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ViewerModal from './ViewerModal'
 import type { Snapshot } from './types'
+import { artNetUniverses } from './utils'
 
 export default function ViewerPage({ protocol }: { protocol: 'sacn' | 'artnet' }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -12,6 +13,6 @@ export default function ViewerPage({ protocol }: { protocol: 'sacn' | 'artnet' }
     return () => { active = false; unsubscribe() }
   }, [])
   if (error) return <div className="error-banner" role="alert">{error}</div>
-  const discovered = [...new Set((snapshot?.nodes ?? []).flatMap(node => node.ports.filter(port => port.protocol === 'artnet' && port.direction !== 'off').map(port => port.net * 256 + port.address)))].sort((a, b) => a - b)
+  const discovered = snapshot ? artNetUniverses(snapshot) : []
   return <ViewerModal protocol={protocol} discovered={discovered} close={() => window.close()} />
 }

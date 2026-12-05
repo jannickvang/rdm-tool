@@ -12,6 +12,11 @@ it('groups bindings independently of fixtures and updates status and polling err
   const data = simulatorData()
   data.fixtures = []
   data.nodes = [{ ...data.nodes[0], mac: '00:11:22:33:44:55', bindIndex: 1 }, { ...data.nodes[0], mac: '00:11:22:33:44:55', bindIndex: 2 }]
+  data.nodes[0].ports = [
+    { index: 1, localIndex: 1, bindIndex: 1, direction: 'output', protocol: 'artnet', net: 3, address: 0x65, activity: 'active' },
+    { index: 2, localIndex: 2, bindIndex: 1, direction: 'off', protocol: 'unknown', net: 0, address: 0 }
+  ]
+  data.nodes[1].ports = [{ index: 3, localIndex: 1, bindIndex: 2, direction: 'input', protocol: 'artnet', net: 0, address: 0, activity: 'disabled' }]
   let update!: Parameters<Bridge['onSnapshot']>[0]
   window.rdm = {
     interfaces: vi.fn(), snapshot: vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data })),
@@ -30,11 +35,16 @@ it('groups bindings independently of fixtures and updates status and polling err
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(container.textContent).toContain('2 bindings')
     expect(container.textContent).toContain('Online')
+    expect(container.textContent).toContain('Bind 1 · Port A · Art-Net Out · 3:6:5 · Data active')
+    expect(container.textContent).toContain('Bind 2 · Port A · Art-Net In · 0:0:0 · Disabled')
+    expect(container.textContent).toContain('Off / Unassigned')
     await act(async () => container.querySelector<HTMLButtonElement>('.viewer-controls button')!.click())
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('Poll failed')
     data.nodes.forEach(node => { node.isOnline = false })
+    data.nodes[1].ports[0].address = 4
     await act(async () => update({ mode: 'network', connected: true, interfaceId: 'test', ...data }))
     expect(container.textContent).toContain('Offline')
+    expect(container.textContent).toContain('Art-Net In · 0:0:4 · Offline')
     await act(async () => update({ mode: 'network', connected: false, interfaceId: 'test', ...data }))
     expect(container.textContent).toContain('Status unavailable')
     expect(container.querySelector<HTMLButtonElement>('.viewer-controls button')!.disabled).toBe(true)

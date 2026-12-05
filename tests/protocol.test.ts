@@ -58,6 +58,25 @@ describe('Art-Net packets', () => {
     expect(opcode(Buffer.from('not artnet'))).toBeUndefined()
   })
 
+  it('retains distinct input and output addresses for a bidirectional port', () => {
+    const packet = Buffer.alloc(239)
+    Buffer.from('Art-Net\0').copy(packet)
+    packet.writeUInt16LE(OPCODE.pollReply, 8)
+    packet[18] = 3
+    packet[19] = 6
+    packet.writeUInt16BE(1, 172)
+    packet[174] = 0xc0
+    packet[186] = 5
+    packet[190] = 7
+    packet[178] = 0x80
+    expect(parsePollReply(packet, '192.0.2.1')?.ports).toMatchObject([
+      { direction: 'output', protocol: 'artnet', net: 3, address: 0x67, localIndex: 1, activity: 'idle' },
+      { direction: 'input', protocol: 'artnet', net: 3, address: 0x65, localIndex: 1, activity: 'active' }
+    ])
+    packet[178] = 0x09
+    expect(parsePollReply(packet, '192.0.2.1')?.ports[1]).toMatchObject({ protocol: 'sacn', activity: 'disabled' })
+  })
+
   it('parses TOD entries and validates lengths', () => {
     const data = Buffer.alloc(40)
     Buffer.from('Art-Net\0').copy(data)

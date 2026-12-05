@@ -76,8 +76,10 @@ export function parsePollReply(data: Buffer, sender: string): NodeInfo | undefin
   const ports: Port[] = []
   for (let i = 0; i < count; i++) {
     if ((data[174 + i] & 0x3f) !== 0) continue
-    const direction = data[174 + i] & 0x80 ? 'output' : data[174 + i] & 0x40 ? 'input' : 'off'
-    ports.push({ index: (bindIndex - 1) * count + i + 1, localIndex: i + 1, bindIndex, net, address: (subnet << 4) | (data[(direction === 'input' ? 186 : 190) + i] & 0x0f), direction, protocol: direction === 'output' ? (data[182 + i] & 1 ? 'sacn' : 'artnet') : 'unknown' })
+    const port = { index: (bindIndex - 1) * count + i + 1, localIndex: i + 1, bindIndex, net }
+    if (data[174 + i] & 0x80) ports.push({ ...port, address: (subnet << 4) | (data[190 + i] & 0x0f), direction: 'output', protocol: data[182 + i] & 1 ? 'sacn' : 'artnet', activity: data[182 + i] & 0x80 ? 'active' : 'idle' })
+    if (data[174 + i] & 0x40) ports.push({ ...port, address: (subnet << 4) | (data[186 + i] & 0x0f), direction: 'input', protocol: data[178 + i] & 1 ? 'sacn' : 'artnet', activity: data[178 + i] & 8 ? 'disabled' : data[178 + i] & 0x80 ? 'active' : 'idle' })
+    if (!(data[174 + i] & 0xc0)) ports.push({ ...port, address: 0, direction: 'off', protocol: 'unknown' })
   }
   const mac = data.subarray(201, 207)
   return { ip: sender, shortName: text(data, 26, 18), longName: text(data, 44, 64), manufacturerCode: data.readUInt16LE(24), oemCode: data.readUInt16BE(20), style: data[200], mac: mac.some(byte => byte !== 0) ? [...mac].map(byte => byte.toString(16).padStart(2, '0')).join(':').toUpperCase() : undefined, bindIndex, ports, lastSeen: Date.now(), isOnline: true }

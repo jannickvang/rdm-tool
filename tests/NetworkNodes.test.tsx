@@ -72,6 +72,38 @@ it('groups bindings and filters fixtures by the physical node', async () => {
   }
 })
 
+it('counts discovered Art-Net universes independently of fixtures and updates with node mappings', async () => {
+  const data = simulatorData()
+  data.fixtures = []
+  data.nodes = [data.nodes[0]]
+  data.nodes[0].ports = [
+    { index: 1, localIndex: 1, bindIndex: 1, net: 0, address: 0, direction: 'input', protocol: 'artnet' },
+    { index: 2, localIndex: 2, bindIndex: 1, net: 0, address: 0, direction: 'output', protocol: 'artnet' },
+    { index: 3, localIndex: 3, bindIndex: 1, net: 0, address: 1, direction: 'output', protocol: 'sacn', sacnUniverse: 1 }
+  ]
+  let update!: Parameters<Bridge['onSnapshot']>[0]
+  window.rdm = {
+    openNodeWeb: vi.fn(), pollNow: vi.fn(), pollArtNet: vi.fn(), openArtNetDevices: vi.fn(), readSensor: vi.fn(),
+    openViewer: vi.fn(), setFlicker: vi.fn(), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(),
+    startArtNetViewer: vi.fn(), stopArtNetViewer: vi.fn(), onViewer: vi.fn(), onOpenNodes: vi.fn(() => () => {}),
+    snapshot: vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data })),
+    interfaces: vi.fn(async () => []), onSnapshot: vi.fn(callback => { update = callback; return () => {} }),
+    connect: vi.fn(), discover: vi.fn(), setIdentify: vi.fn(), setAddress: vi.fn(), setPersonality: vi.fn(),
+    setLabel: vi.fn(), clearTable: vi.fn(), simulateOnline: vi.fn(), simulateAddress: vi.fn()
+  }
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<App />))
+    const summary = Array.from(container.querySelectorAll('.stat')).find(stat => stat.textContent?.includes('ART-NET UNIVERSES'))!
+    expect(summary.querySelector('strong')?.textContent).toBe('1')
+    data.nodes[0].ports[1].address = 5
+    await act(async () => update({ mode: 'network', connected: true, interfaceId: 'test', ...data }))
+    expect(summary.querySelector('strong')?.textContent).toBe('2')
+  } finally { await act(async () => root.unmount()); container.remove() }
+})
+
 it('sorts nodes, opens IP addresses, and closes only when clicking outside', async () => {
   const data = simulatorData()
   const template = data.nodes[0]
