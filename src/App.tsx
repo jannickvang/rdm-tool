@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Cable, Check, ChevronDown, CircleDot, Crosshair, Lightbulb, LightbulbOff, Network, Plus, RefreshCw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
 import PatchModal from './PatchModal'
 import SensorModal from './SensorModal'
-import ViewerModal from './ViewerModal'
 import type { Fixture, NetworkInterface, Personality, Snapshot } from './types'
 import { conflicts, groupNodes, portLabel, universe, universeNumber, universeProtocol, universeValue } from './utils'
 
@@ -92,7 +91,6 @@ export default function App() {
   const [backgroundErrors, setBackgroundErrors] = useState<string[]>([])
   const [wizard, setWizard] = useState<string[] | null>(null)
   const [nodesOpen, setNodesOpen] = useState(false)
-  const [viewerProtocol, setViewerProtocol] = useState<'sacn' | 'artnet' | null>(null)
   const [nodesError, setNodesError] = useState('')
   const [nodeSort, setNodeSort] = useState<{ key: 'name' | 'ip'; descending: boolean }>({ key: 'name', descending: false })
   const [nodeFilter, setNodeFilter] = useState<string[] | null>(null)
@@ -163,7 +161,7 @@ export default function App() {
   }, [contextMenu, modeMenuOpen])
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !contextMenu && !labelEdit && !wizard && !nodesOpen && !sensorFixtureId && !viewerProtocol) {
+      if (event.key === 'Escape' && !contextMenu && !labelEdit && !wizard && !nodesOpen && !sensorFixtureId) {
         event.preventDefault()
         setSelected([])
         anchor.current = null
@@ -171,7 +169,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [contextMenu, labelEdit, wizard, nodesOpen, sensorFixtureId, viewerProtocol])
+  }, [contextMenu, labelEdit, wizard, nodesOpen, sensorFixtureId])
   const run = async (action: () => Promise<void>) => {
     try { setError(''); await action() } catch (err) { report(err); throw err }
   }
@@ -333,8 +331,8 @@ export default function App() {
             <button className="button secondary" disabled={busy || batchChanging || !snapshot.connected} onClick={() => perform(() => window.rdm.discover(false))}><RefreshCw size={15} /> Discover / Refresh</button>
             <button className="button secondary" disabled={busy || !snapshot.connected || manualPolling || snapshot.polling} onClick={pollNow}><RefreshCw size={15} /> {manualPolling || snapshot.polling ? 'Polling…' : 'Poll now'}</button>
             <button className="button secondary" disabled={batchChanging} onClick={() => { setNodesError(''); setNodesOpen(true) }}><Network size={15} /> Network Nodes</button>
-            <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => setViewerProtocol('sacn')}>sACN Viewer</button>
-            <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => setViewerProtocol('artnet')}>Art-Net Viewer</button>
+            <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('sacn'))}>sACN Viewer</button>
+            <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('artnet'))}>Art-Net Viewer</button>
             <button className="button secondary" disabled={busy || batchChanging || backgroundCount > 0 || identifyPending.length > 0 || !!wizard || !snapshot.connected || !snapshot.fixtures.length} onClick={identifyOffAll}><LightbulbOff size={15} /> {identifyAllRunning ? 'Turning identify off…' : 'Identify off for all'}</button>
             <button className="button ghost" disabled={busy || batchChanging || !snapshot.connected} onClick={() => perform(() => window.rdm.discover(true))}><Sparkles size={15} /> Force full discovery</button>
             <button className="button ghost" disabled={busy || batchChanging || backgroundCount > 0 || identifyPending.length > 0 || !!wizard || !!labelEdit || !snapshot.fixtures.length && !snapshot.nodes.length} onClick={() => perform(async () => { await window.rdm.clearTable(); setSelected([]); anchor.current = null })}><Trash2 size={15} /> Clear list</button>
@@ -436,7 +434,6 @@ export default function App() {
         </section>
       </div>}
       {sensorFixture && <SensorModal fixture={sensorFixture} connected={snapshot.connected} close={() => setSensorFixtureId(null)} />}
-      {viewerProtocol && <ViewerModal protocol={viewerProtocol} discovered={[...new Set(snapshot.nodes.flatMap(node => node.ports.filter(port => port.protocol === 'artnet' && port.direction !== 'off').map(port => port.net * 256 + port.address)))].sort((a, b) => a - b)} close={() => setViewerProtocol(null)} />}
       {wizard && <PatchModal ids={wizard} fixtures={snapshot.fixtures} close={() => setWizard(null)} report={report} runBackground={runBackground} backgroundErrors={backgroundErrors} />}
     </div>
   )

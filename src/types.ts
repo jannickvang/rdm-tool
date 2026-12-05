@@ -56,12 +56,26 @@ export interface SensorReading {
   value: number
 }
 
+export type FlickerState = 'unchanged' | 'higher' | 'lower' | 'returned'
+
+export interface SacnSource {
+  cid: string
+  name: string
+  ip: string
+  priority: number
+  winner: boolean
+  preview: boolean
+  synchronized: boolean
+}
+
 export interface ViewerState {
   protocol: 'sacn' | 'artnet'
   universe: number
   status: 'waiting' | 'live' | 'stale' | 'error'
   values: number[]
   sources: string[]
+  sacnSources?: SacnSource[]
+  flicker?: FlickerState[]
   priority?: number
   error?: string
 }
@@ -121,6 +135,8 @@ export interface Bridge {
   startArtNetViewer(universe: number): Promise<void>
   stopArtNetViewer(): Promise<void>
   onViewer(callback: (state: ViewerState) => void): () => void
+  openViewer(protocol: 'sacn' | 'artnet'): Promise<void>
+  setFlicker(enabled: boolean): Promise<void>
   clearTable(): Promise<void>
   simulateOnline(id: string, online: boolean): Promise<void>
   simulateAddress(id: string, address: number): Promise<void>

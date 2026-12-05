@@ -4,15 +4,44 @@ import { isIP } from 'node:net'
 import { Controller, interfaces } from './controller'
 import { SacnViewer } from './sacn-viewer'
 import { ArtNetViewer } from './artnet-viewer'
+import { SacnReceiver } from './sacn-receiver'
+import type { ViewerState } from '../src/types'
 
 let window: BrowserWindow | null = null
-const viewer = new SacnViewer(state => window?.webContents.send('viewer:state', state))
-const artNetViewer = new ArtNetViewer(state => window?.webContents.send('viewer:state', state))
+const receiver = new SacnReceiver()
+const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer }>()
 const controller = new Controller(snapshot => {
-  viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
-  artNetViewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
+  for (const session of viewers.values()) {
+    session.viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
+    if (!session.window.isDestroyed()) session.window.webContents.send('rdm:snapshot', snapshot)
+  }
   window?.webContents.send('rdm:snapshot', snapshot)
-}, (data, ip) => artNetViewer.receive(data, ip))
+}, (data, ip) => {
+  for (const session of viewers.values()) if (session.viewer instanceof ArtNetViewer) session.viewer.receive(data, ip)
+})
+
+async function openViewer(protocol: 'sacn' | 'artnet') {
+  const viewerWindow = new BrowserWindow({
+    width: 1600, height: 1000, minWidth: 1050, minHeight: 650,
+    backgroundColor: '#0b0e13', title: protocol === 'sacn' ? 'sACN Viewer' : 'Art-Net Viewer',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  })
+  const publish = (state: ViewerState) => { if (!viewerWindow.isDestroyed()) viewerWindow.webContents.send('viewer:state', state) }
+  const viewer = protocol === 'sacn' ? new SacnViewer(publish, receiver) : new ArtNetViewer(publish)
+  const id = viewerWindow.webContents.id
+  viewers.set(id, { window: viewerWindow, viewer })
+  viewerWindow.on('closed', () => { viewer.stop(); viewers.delete(id) })
+  try {
+    if (process.env.VITE_DEV_SERVER_URL) {
+      const url = new URL(process.env.VITE_DEV_SERVER_URL)
+      url.hash = `viewer=${protocol}`
+      await viewerWindow.loadURL(url.toString())
+    } else await viewerWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: `viewer=${protocol}` })
+  } catch (error) {
+    viewerWindow.close()
+    throw error
+  }
+}
 
 function createWindow() {
   window = new BrowserWindow({
@@ -28,7 +57,7 @@ function createWindow() {
   })
   if (process.env.VITE_DEV_SERVER_URL) void window.loadURL(process.env.VITE_DEV_SERVER_URL)
   else void window.loadFile(path.join(__dirname, '../dist/index.html'))
-  window.on('closed', () => { viewer.stop(); artNetViewer.stop(); window = null })
+  window.on('closed', () => { window = null })
 }
 
 ipcMain.handle('rdm:interfaces', () => interfaces())
@@ -60,21 +89,42 @@ ipcMain.handle('rdm:sensor', (_, id: unknown, number: unknown) => {
   if (typeof id !== 'string' || typeof number !== 'number') throw new Error('Invalid sensor request')
   return controller.readSensor(id, number)
 })
-ipcMain.handle('viewer:sacn-start', (_, universe: unknown) => {
+ipcMain.handle('viewer:open', (event, protocol: unknown) => {
+  if (!window || event.sender !== window.webContents || (protocol !== 'sacn' && protocol !== 'artnet')) throw new Error('Invalid viewer request')
+  return openViewer(protocol)
+})
+ipcMain.handle('viewer:sacn-start', (event, universe: unknown) => {
   if (typeof universe !== 'number') throw new Error('Invalid sACN universe')
+  const session = viewers.get(event.sender.id)
+  if (!session || !(session.viewer instanceof SacnViewer)) throw new Error('Invalid sACN viewer')
   const state = controller.snapshot()
   const adapter = interfaces().find(item => item.id === state.interfaceId)
   if (state.mode !== 'network' || !state.connected || !adapter) throw new Error('Select a connected network adapter first')
-  return viewer.start(universe, adapter.id, adapter.address)
+  return session.viewer.start(universe, adapter.id, adapter.address)
 })
-ipcMain.handle('viewer:sacn-stop', () => viewer.stop())
-ipcMain.handle('viewer:artnet-start', (_, universe: unknown) => {
+ipcMain.handle('viewer:sacn-stop', event => {
+  const session = viewers.get(event.sender.id)
+  if (!session || !(session.viewer instanceof SacnViewer)) throw new Error('Invalid sACN viewer')
+  session.viewer.stop()
+})
+ipcMain.handle('viewer:artnet-start', (event, universe: unknown) => {
   if (typeof universe !== 'number') throw new Error('Invalid Art-Net Port-Address')
+  const session = viewers.get(event.sender.id)
+  if (!session || !(session.viewer instanceof ArtNetViewer)) throw new Error('Invalid Art-Net viewer')
   const state = controller.snapshot()
   if (state.mode !== 'network' || !state.connected) throw new Error('Select a connected network adapter first')
-  artNetViewer.start(universe, state.interfaceId)
+  session.viewer.start(universe, state.interfaceId)
 })
-ipcMain.handle('viewer:artnet-stop', () => artNetViewer.stop())
+ipcMain.handle('viewer:artnet-stop', event => {
+  const session = viewers.get(event.sender.id)
+  if (!session || !(session.viewer instanceof ArtNetViewer)) throw new Error('Invalid Art-Net viewer')
+  session.viewer.stop()
+})
+ipcMain.handle('viewer:flicker', (event, enabled: unknown) => {
+  const session = viewers.get(event.sender.id)
+  if (!session || typeof enabled !== 'boolean') throw new Error('Invalid Flicker Finder request')
+  session.viewer.setFlicker(enabled)
+})
 ipcMain.handle('rdm:clear', () => controller.clearTable())
 ipcMain.handle('rdm:simulate-online', (_, id: string, online: boolean) => {
   if (typeof id !== 'string' || typeof online !== 'boolean') throw new Error('Invalid simulator command')
@@ -87,6 +137,6 @@ ipcMain.handle('rdm:simulate-address', (_, id: string, address: number) => {
 
 app.whenReady().then(() => {
   createWindow()
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+  app.on('activate', () => { if (!window) createWindow() })
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })

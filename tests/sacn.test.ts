@@ -28,10 +28,10 @@ it('validates sACN packet framing, universe and DMX data', () => {
   expect(parseSacn(input.subarray(0, -1))).toBeUndefined()
   input[118] = 0
   expect(parseSacn(input)).toBeUndefined()
-  expect(parseSacn(packet(1, 0, 100, [1], 0x80))).toBeUndefined()
+  expect(parseSacn(packet(1, 0, 100, [1], 0x80))?.preview).toBe(true)
   const synced = packet(1, 0, 100, [1])
   synced.writeUInt16BE(2, 109)
-  expect(parseSacn(synced)).toBeUndefined()
+  expect(parseSacn(synced)?.synchronized).toBe(true)
 })
 
 it('merges highest-priority sources, expires streams and handles termination and sequence wrap', () => {
@@ -47,4 +47,24 @@ it('merges highest-priority sources, expires streams and handles termination and
   receive(1, 1, 100, [0], 500, 0x40)
   expect(sources.current(500)?.values).toEqual([50, 20])
   expect(sources.current(2700)).toBeUndefined()
+})
+
+it('lists all sources while excluding preview and synchronized streams from the HTP output', () => {
+  const sources = new SacnSources()
+  for (const [id, priority, options] of [[1, 100, 0], [2, 100, 0], [3, 90, 0], [4, 200, 0x80], [5, 200, 0]] as const) {
+    const data = packet(id, 1, priority, [id * 10], options)
+    if (id === 5) data.writeUInt16BE(1, 109)
+    sources.update(parseSacn(data)!, `192.0.2.${id}`, 0)
+  }
+  const current = sources.current(1)!
+  expect(current.values).toEqual([20])
+  expect(current.priority).toBe(100)
+  expect(current.details.map(source => [source.name, source.ip, source.winner, source.preview, source.synchronized])).toEqual([
+    ['Source 1', '192.0.2.1', true, false, false],
+    ['Source 2', '192.0.2.2', true, false, false],
+    ['Source 3', '192.0.2.3', false, false, false],
+    ['Source 4', '192.0.2.4', false, true, false],
+    ['Source 5', '192.0.2.5', false, false, true]
+  ])
+  expect(sources.current(2500)).toBeUndefined()
 })

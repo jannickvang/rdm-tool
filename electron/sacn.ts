@@ -5,6 +5,8 @@ export interface SacnPacket {
   priority: number
   sequence: number
   terminated: boolean
+  preview: boolean
+  synchronized: boolean
   values: number[]
 }
 
@@ -14,12 +16,13 @@ export function parseSacn(data: Buffer): SacnPacket | undefined {
   if (!pduLength(16) || !pduLength(38) || !pduLength(115) || data.readUInt32BE(18) !== 4 || data.readUInt32BE(40) !== 2) return
   const count = data.readUInt16BE(123)
   const universe = data.readUInt16BE(113)
-  if (universe < 1 || universe > 63999 || data[108] > 200 || data.readUInt16BE(109) !== 0 || (data[112] & 0x80) !== 0) return
+  if (universe < 1 || universe > 63999 || data[108] > 200) return
   if (data[117] !== 2 || data[118] !== 0xa1 || data.readUInt16BE(119) !== 0 || data.readUInt16BE(121) !== 1 || count < 1 || count > 513 || data.length !== 125 + count || data[125] !== 0) return
   return {
     universe, cid: data.subarray(22, 38).toString('hex'),
     source: data.subarray(44, 108).toString('utf8').replace(/\0.*$/s, '').trim() || 'Unnamed source',
     priority: data[108], sequence: data[111], terminated: (data[112] & 0x40) !== 0,
+    preview: (data[112] & 0x80) !== 0, synchronized: data.readUInt16BE(109) !== 0,
     values: [...data.subarray(126)]
   }
 }
@@ -39,12 +42,14 @@ export class SacnSources {
     for (const [cid, source] of this.sources) if (now - source.lastSeen >= 2500) this.sources.delete(cid)
     const sources = [...this.sources.values()]
     if (!sources.length) return undefined
-    const priority = Math.max(...sources.map(source => source.priority))
-    const active = sources.filter(source => source.priority === priority)
-    const length = Math.max(...active.map(source => source.values.length))
+    const eligible = sources.filter(source => !source.preview && !source.synchronized)
+    const priority = eligible.length ? Math.max(...eligible.map(source => source.priority)) : undefined
+    const active = eligible.filter(source => source.priority === priority)
+    const length = active.length ? Math.max(...active.map(source => source.values.length)) : 0
     return {
       priority,
       sources: active.map(source => `${source.source} (${source.ip})`),
+      details: sources.map(source => ({ cid: source.cid, name: source.source, ip: source.ip, priority: source.priority, preview: source.preview, synchronized: source.synchronized, winner: active.includes(source) })),
       values: Array.from({ length }, (_, index) => Math.max(...active.map(source => source.values[index] ?? 0)))
     }
   }

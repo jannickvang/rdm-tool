@@ -1,4 +1,5 @@
 import { parseArtDmx } from './protocol'
+import { FlickerFinder } from './flicker'
 import type { ViewerState } from '../src/types'
 
 export class ArtNetViewer {
@@ -10,6 +11,7 @@ export class ArtNetViewer {
   private sequences = new Map<string, { sequence: number; lastSeen: number }>()
   private state?: ViewerState
   private dirty = false
+  private flicker = new FlickerFinder()
   constructor(private publish: (state: ViewerState) => void) {}
 
   start(universe: number, interfaceId: string) {
@@ -22,6 +24,7 @@ export class ArtNetViewer {
     this.timer = setInterval(() => {
       if (!this.state) return
       if (this.state.status === 'live' && Date.now() - this.lastSeen >= 3000) {
+        this.flicker.stop()
         this.state = { protocol: 'artnet', universe, status: 'stale', values: [], sources: [] }
         this.dirty = true
       }
@@ -43,7 +46,8 @@ export class ArtNetViewer {
     this.sequences.set(source, { sequence: packet.sequence, lastSeen: now })
     this.lastSeen = now
     this.lastSource = source
-    this.state = { protocol: 'artnet', universe: this.universe, status: 'live', values: packet.values, sources: [this.lastSource] }
+    this.flicker.update(packet.values)
+    this.state = { protocol: 'artnet', universe: this.universe, status: 'live', values: packet.values, sources: [this.lastSource], flicker: this.flicker.state() }
     this.dirty = true
   }
   stop() {
@@ -56,6 +60,14 @@ export class ArtNetViewer {
     this.sequences.clear()
     this.state = undefined
     this.dirty = false
+    this.flicker.stop()
+  }
+  setFlicker(enabled: boolean) {
+    if (enabled) {
+      if (this.state?.status !== 'live') throw new Error('Wait for live DMX data before starting Flicker Finder')
+      this.flicker.start(this.state.values)
+    } else this.flicker.stop()
+    if (this.state) { this.state = { ...this.state, flicker: this.flicker.state() }; this.publish(this.state) }
   }
   connectionChanged(connected: boolean, interfaceId: string) {
     if (this.universe !== undefined && (!connected || interfaceId !== this.adapter)) {
