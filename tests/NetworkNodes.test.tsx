@@ -30,7 +30,7 @@ it('groups bindings and filters fixtures by the physical node', async () => {
   let openNodes!: () => void
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data, luminex: { [first.ip]: { ports, errors: [] } } })),
     interfaces: vi.fn(async () => []),
     onSnapshot: vi.fn(callback => { update = callback; return () => {} }),
@@ -86,7 +86,7 @@ it('sorts nodes, opens IP addresses, and closes only when clicking outside', asy
   document.body.appendChild(container)
   const root = createRoot(container)
   window.rdm = {
-    pollNow: vi.fn(), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}), openNodeWeb,
     connect: vi.fn(), discover: vi.fn(), setIdentify: vi.fn(), setAddress: vi.fn(),
@@ -137,7 +137,7 @@ it('shows and searches protocol-specific universes and sorts them numerically', 
   const root = createRoot(container)
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify: vi.fn(), setAddress: vi.fn(),

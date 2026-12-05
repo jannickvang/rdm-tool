@@ -125,6 +125,8 @@ export interface Bridge {
   connect(mode: 'simulator' | 'network', interfaceId: string): Promise<void>
   discover(force: boolean): Promise<void>
   pollNow(): Promise<void>
+  pollArtNet(): Promise<void>
+  openArtNetDevices(): Promise<void>
   setIdentify(id: string, value: boolean): Promise<void>
   setAddress(id: string, address: number): Promise<void>
   setPersonality(id: string, personality: number): Promise<void>

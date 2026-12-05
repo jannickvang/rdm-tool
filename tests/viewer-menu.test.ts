@@ -65,6 +65,7 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   const sacn = mocks.menu.getMenuItemById('open-sacn-viewer')!
   const artnet = mocks.menu.getMenuItemById('open-artnet-viewer')!
   const nodes = mocks.menu.getMenuItemById('open-network-nodes')!
+  const devices = mocks.menu.getMenuItemById('open-artnet-devices')!
   expect(sacn.enabled).toBe(false)
   expect(artnet.enabled).toBe(false)
   expect(mocks.menu.items[0].label).toBe('Edit')
@@ -74,6 +75,10 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   const ready = mocks.on.mock.calls.find(([channel]) => channel === 'rdm:main-ready')![1]
   ready({ sender: mocks.windows[0].webContents })
   expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-nodes')
+  devices.click!()
+  devices.click!()
+  expect(mocks.windows).toHaveLength(2)
+  expect(mocks.windows[1].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'view=artnet-devices' })
   mocks.snapshot = { mode: 'network', connected: true }
   mocks.publish(mocks.snapshot)
   expect(sacn.enabled).toBe(true)
@@ -81,10 +86,10 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   sacn.click!()
   sacn.click!()
   artnet.click!()
-  expect(mocks.windows).toHaveLength(4)
-  expect(mocks.windows[1].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=sacn' })
+  expect(mocks.windows).toHaveLength(5)
   expect(mocks.windows[2].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=sacn' })
-  expect(mocks.windows[3].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=artnet' })
+  expect(mocks.windows[3].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=sacn' })
+  expect(mocks.windows[4].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=artnet' })
   mocks.publish({ mode: 'network', connected: false })
   expect(sacn.enabled).toBe(false)
   expect(artnet.enabled).toBe(false)

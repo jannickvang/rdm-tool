@@ -336,6 +336,7 @@ export default function App() {
             <button className="button secondary" disabled={busy || batchChanging || !snapshot.connected} onClick={() => perform(() => window.rdm.discover(false))}><RefreshCw size={15} /> Discover / Refresh</button>
             <button className="button secondary" disabled={busy || !snapshot.connected || manualPolling || snapshot.polling} onClick={pollNow}><RefreshCw size={15} /> {manualPolling || snapshot.polling ? 'Polling…' : 'Poll now'}</button>
             <button className="button secondary" disabled={batchChanging} onClick={() => { setNodesError(''); setNodesOpen(true) }}><Network size={15} /> Network Nodes</button>
+            <button className="button secondary" onClick={() => perform(() => window.rdm.openArtNetDevices())}>Art-Net Devices</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('sacn'))}>sACN Viewer</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('artnet'))}>Art-Net Viewer</button>
             <button className="button secondary" disabled={busy || batchChanging || backgroundCount > 0 || identifyPending.length > 0 || !!wizard || !snapshot.connected || !snapshot.fixtures.length} onClick={identifyOffAll}><LightbulbOff size={15} /> {identifyAllRunning ? 'Turning identify off…' : 'Identify off for all'}</button>

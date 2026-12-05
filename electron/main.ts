@@ -10,6 +10,7 @@ import type { ViewerState } from '../src/types'
 let window: BrowserWindow | null = null
 let mainReady = false
 let pendingNodes = false
+let devicesWindow: BrowserWindow | null = null
 const receiver = new SacnReceiver()
 const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer }>()
 const controller = new Controller(snapshot => {
@@ -21,6 +22,7 @@ const controller = new Controller(snapshot => {
     session.viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
     if (!session.window.isDestroyed()) session.window.webContents.send('rdm:snapshot', snapshot)
   }
+  if (devicesWindow && !devicesWindow.isDestroyed()) devicesWindow.webContents.send('rdm:snapshot', snapshot)
   window?.webContents.send('rdm:snapshot', snapshot)
 }, (data, ip) => {
   for (const session of viewers.values()) if (session.viewer instanceof ArtNetViewer) session.viewer.receive(data, ip)
@@ -49,6 +51,32 @@ async function openViewer(protocol: 'sacn' | 'artnet') {
   }
 }
 
+async function openArtNetDevices() {
+  if (devicesWindow && !devicesWindow.isDestroyed()) {
+    if (devicesWindow.isMinimized()) devicesWindow.restore()
+    devicesWindow.show()
+    devicesWindow.focus()
+    return
+  }
+  const deviceWindow = new BrowserWindow({
+    width: 1200, height: 750, minWidth: 850, minHeight: 500,
+    backgroundColor: '#0b0e13', title: 'Art-Net Devices',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  })
+  devicesWindow = deviceWindow
+  deviceWindow.on('closed', () => { if (devicesWindow === deviceWindow) devicesWindow = null })
+  try {
+    if (process.env.VITE_DEV_SERVER_URL) {
+      const url = new URL(process.env.VITE_DEV_SERVER_URL)
+      url.hash = 'view=artnet-devices'
+      await deviceWindow.loadURL(url.toString())
+    } else await deviceWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: 'view=artnet-devices' })
+  } catch (error) {
+    if (!deviceWindow.isDestroyed()) deviceWindow.close()
+    throw error
+  }
+}
+
 function addViewerMenu() {
   const defaultItems = Menu.getApplicationMenu()?.items ?? Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
@@ -68,6 +96,12 @@ function addViewerMenu() {
     role: windowItem?.role ?? 'windowMenu' as const,
     submenu: Menu.buildFromTemplate([
       { id: 'open-network-nodes', label: 'Network Nodes', click: showNetworkNodes },
+      { id: 'open-artnet-devices', label: 'Art-Net Devices', click: () => {
+        void openArtNetDevices().catch(error => {
+          console.error('Could not open Art-Net devices:', error)
+          dialog.showErrorBox('Could not open Art-Net devices', error instanceof Error ? error.message : String(error))
+        })
+      } },
       { type: 'separator' as const },
       { id: 'open-sacn-viewer', label: 'New sACN Viewer', enabled: connected, click: () => open('sacn') },
       { id: 'open-artnet-viewer', label: 'New Art-Net Viewer', enabled: connected, click: () => open('artnet') },
@@ -128,6 +162,14 @@ ipcMain.handle('rdm:discover', (_, force: boolean) => {
   return controller.discover(force)
 })
 ipcMain.handle('rdm:poll-now', () => controller.pollNow())
+ipcMain.handle('rdm:poll-artnet', event => {
+  if (event.sender !== window?.webContents && event.sender !== devicesWindow?.webContents) throw new Error('Invalid Art-Net discovery request')
+  return controller.pollArtNet()
+})
+ipcMain.handle('rdm:open-artnet-devices', event => {
+  if (event.sender !== window?.webContents) throw new Error('Invalid Art-Net devices request')
+  return openArtNetDevices()
+})
 ipcMain.handle('rdm:identify', (_, id: string, value: boolean) => {
   if (typeof id !== 'string' || typeof value !== 'boolean') throw new Error('Invalid identify command')
   return controller.setIdentify(id, value)

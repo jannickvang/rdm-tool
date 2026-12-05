@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('rdm', {
   connect: (mode: string, id: string) => ipcRenderer.invoke('rdm:connect', mode, id),
   discover: (force: boolean) => ipcRenderer.invoke('rdm:discover', force),
   pollNow: () => ipcRenderer.invoke('rdm:poll-now'),
+  pollArtNet: () => ipcRenderer.invoke('rdm:poll-artnet'),
+  openArtNetDevices: () => ipcRenderer.invoke('rdm:open-artnet-devices'),
   setIdentify: (id: string, value: boolean) => ipcRenderer.invoke('rdm:identify', id, value),
   setAddress: (id: string, value: number) => ipcRenderer.invoke('rdm:address', id, value),
   setPersonality: (id: string, value: number) => ipcRenderer.invoke('rdm:personality', id, value),

@@ -238,6 +238,11 @@ export class Controller {
     if (this.polling) throw new Error('A polling cycle is already running')
     await this.pollCycle()
   }
+  async pollArtNet() {
+    if (this.state.mode !== 'network' || !this.state.connected) throw new Error('Select a connected network adapter first')
+    this.discoveryArmed = true
+    await this.poll()
+  }
   private async discoverNetwork(force: boolean) {
     const errors: string[] = []
     const generation = this.generation
