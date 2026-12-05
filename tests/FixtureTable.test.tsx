@@ -30,7 +30,7 @@ beforeEach(() => {
   setLabel = vi.fn<Bridge['setLabel']>(async () => {})
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}),
+    pollNow: vi.fn(), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify, setAddress: vi.fn(),

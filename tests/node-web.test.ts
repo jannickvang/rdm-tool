@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({ handle: vi.fn(), openExternal: vi.fn(async (_u
 vi.mock('electron', () => ({
   app: { whenReady: () => new Promise(() => {}), on: vi.fn() },
   BrowserWindow: vi.fn(),
-  ipcMain: { handle: mocks.handle },
+  Menu: { getApplicationMenu: () => null },
+  ipcMain: { handle: mocks.handle, on: vi.fn() },
   shell: { openExternal: mocks.openExternal }
 }))
 

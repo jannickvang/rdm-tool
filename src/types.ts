@@ -135,6 +135,7 @@ export interface Bridge {
   startArtNetViewer(universe: number): Promise<void>
   stopArtNetViewer(): Promise<void>
   onViewer(callback: (state: ViewerState) => void): () => void
+  onOpenNodes(callback: () => void): () => void
   openViewer(protocol: 'sacn' | 'artnet'): Promise<void>
   setFlicker(enabled: boolean): Promise<void>
   clearTable(): Promise<void>

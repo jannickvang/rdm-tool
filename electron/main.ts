@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import path from 'node:path'
 import { isIP } from 'node:net'
 import { Controller, interfaces } from './controller'
@@ -8,9 +8,15 @@ import { SacnReceiver } from './sacn-receiver'
 import type { ViewerState } from '../src/types'
 
 let window: BrowserWindow | null = null
+let mainReady = false
+let pendingNodes = false
 const receiver = new SacnReceiver()
 const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer }>()
 const controller = new Controller(snapshot => {
+  for (const id of ['open-sacn-viewer', 'open-artnet-viewer']) {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(id)
+    if (item) item.enabled = snapshot.mode === 'network' && snapshot.connected
+  }
   for (const session of viewers.values()) {
     session.viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
     if (!session.window.isDestroyed()) session.window.webContents.send('rdm:snapshot', snapshot)
@@ -43,7 +49,48 @@ async function openViewer(protocol: 'sacn' | 'artnet') {
   }
 }
 
+function addViewerMenu() {
+  const defaultItems = Menu.getApplicationMenu()?.items ?? Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+    { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, { role: 'help' }
+  ]).items
+  const windowItem = defaultItems.find(item => item.role?.toLowerCase() === 'windowmenu' || item.role?.toLowerCase() === 'window' || item.label === 'Window')
+  const snapshot = controller.snapshot()
+  const connected = snapshot.mode === 'network' && snapshot.connected
+  const open = (protocol: 'sacn' | 'artnet') => {
+    void openViewer(protocol).catch(error => {
+      console.error('Could not open viewer:', error)
+      dialog.showErrorBox('Could not open viewer', error instanceof Error ? error.message : String(error))
+    })
+  }
+  const windowMenu = {
+    label: windowItem?.label || 'Window',
+    role: windowItem?.role ?? 'windowMenu' as const,
+    submenu: Menu.buildFromTemplate([
+      { id: 'open-network-nodes', label: 'Network Nodes', click: showNetworkNodes },
+      { type: 'separator' as const },
+      { id: 'open-sacn-viewer', label: 'New sACN Viewer', enabled: connected, click: () => open('sacn') },
+      { id: 'open-artnet-viewer', label: 'New Art-Net Viewer', enabled: connected, click: () => open('artnet') },
+      { type: 'separator' as const },
+      ...(windowItem?.submenu?.items ?? [{ role: 'minimize' as const }, { role: 'close' as const }])
+    ])
+  }
+  const items = windowItem ? defaultItems.map(item => item === windowItem ? windowMenu : item) : [...defaultItems, windowMenu]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(items))
+}
+
+function showNetworkNodes() {
+  if (!window) createWindow()
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+  if (mainReady) window.webContents.send('rdm:open-nodes')
+  else pendingNodes = true
+}
+
 function createWindow() {
+  mainReady = false
   window = new BrowserWindow({
     width: 1500, height: 900, minWidth: 1050, minHeight: 650,
     backgroundColor: '#0b0e13',
@@ -55,11 +102,17 @@ function createWindow() {
       sandbox: true
     }
   })
+  window.webContents.on('did-start-loading', () => { mainReady = false })
   if (process.env.VITE_DEV_SERVER_URL) void window.loadURL(process.env.VITE_DEV_SERVER_URL)
   else void window.loadFile(path.join(__dirname, '../dist/index.html'))
-  window.on('closed', () => { window = null })
+  window.on('closed', () => { window = null; mainReady = false; pendingNodes = false })
 }
 
+ipcMain.on('rdm:main-ready', event => {
+  if (!window || event.sender !== window.webContents) return
+  mainReady = true
+  if (pendingNodes) { pendingNodes = false; window.webContents.send('rdm:open-nodes') }
+})
 ipcMain.handle('rdm:interfaces', () => interfaces())
 ipcMain.handle('rdm:snapshot', () => controller.snapshot())
 ipcMain.handle('rdm:open-node-web', (_, ip: unknown) => {
@@ -137,6 +190,7 @@ ipcMain.handle('rdm:simulate-address', (_, id: string, address: number) => {
 
 app.whenReady().then(() => {
   createWindow()
+  addViewerMenu()
   app.on('activate', () => { if (!window) createWindow() })
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })

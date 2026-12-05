@@ -99,6 +99,11 @@ export default function App() {
   const [sort, setSort] = useState<{ key: string; descending: boolean }>({ key: 'label', descending: false })
   const [draggingFrom, setDraggingFrom] = useState<string | null>(null)
   const report = useCallback((err: unknown) => setError(err instanceof Error ? err.message : String(err)), [])
+  useEffect(() => window.rdm.onOpenNodes(() => {
+    if (batchChanging) { setError('Wait for the current batch operation to finish.'); return }
+    setNodesError('')
+    setNodesOpen(true)
+  }), [batchChanging])
   useEffect(() => {
     let active = true
     const unsubscribe = window.rdm.onSnapshot(setSnapshot)

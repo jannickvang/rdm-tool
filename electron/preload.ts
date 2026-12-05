@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld('rdm', {
     ipcRenderer.on('viewer:state', listener)
     return () => ipcRenderer.removeListener('viewer:state', listener)
   },
+  onOpenNodes: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('rdm:open-nodes', listener)
+    ipcRenderer.send('rdm:main-ready')
+    return () => ipcRenderer.removeListener('rdm:open-nodes', listener)
+  },
   clearTable: () => ipcRenderer.invoke('rdm:clear'),
   simulateOnline: (id: string, online: boolean) => ipcRenderer.invoke('rdm:simulate-online', id, online),
   simulateAddress: (id: string, address: number) => ipcRenderer.invoke('rdm:simulate-address', id, address),
