@@ -76,6 +76,8 @@
 .database-badge { display: inline-flex; align-items: center; gap: 3px; margin-right: 7px; padding: 2px 4px; border: 1px solid #4a5578; border-radius: 3px; background: #252d45; color: #acbbff; font: 8px 'IBM Plex Mono', monospace; vertical-align: 1px; }
 .database-overlay { z-index: 25; }
 .database-modal { width: min(1280px, 100%); }
+.database-standalone { position: static; min-height: 100vh; padding: 0; background: #0a0d12; }
+.database-standalone .database-modal { width: 100%; max-height: 100vh; min-height: 100vh; border: 0; border-radius: 0; }
 .database-toolbar { display: flex; align-items: center; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
 .database-select { margin-right: auto; }
 .database-create, .database-inline-form { display: flex; align-items: center; gap: 8px; margin-top: 16px; }

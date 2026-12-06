@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('rdm', {
   enrollFixtures: (databaseId: string, ids: string[]) => ipcRenderer.invoke('databases:enroll', databaseId, ids),
   removeFixtures: (databaseId: string, uids: string[]) => ipcRenderer.invoke('databases:remove', databaseId, uids),
   exportDatabase: (id: string) => ipcRenderer.invoke('databases:export', id),
+  openDatabaseView: () => ipcRenderer.invoke('databases:open-window'),
   onDatabaseState: (callback: (state: FixtureDatabaseState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: FixtureDatabaseState) => callback(state)
     ipcRenderer.on('databases:state', listener)

@@ -364,7 +364,7 @@ export default function App() {
               if (event.target.value === '__new__') { setDatabaseFixtureIds([]); setDatabaseOpen(true) }
               else perform(async () => { setDatabaseState(await window.rdm.activateDatabase(event.target.value || undefined)) })
             }}><option value="">None</option>{databaseState.databases.map(database => <option key={database.id} value={database.id}>{database.name}</option>)}<option value="__new__">+ New Database</option></select><ChevronDown size={13} /></label>
-            <button className="button secondary" onClick={() => { setDatabaseFixtureIds([]); setDatabaseOpen(true) }}><History size={15} /> Logs & Hours</button>
+            <button className="button secondary" onClick={() => perform(() => window.rdm.openDatabaseView())}><History size={15} /> Logs & Hours</button>
             <button className="button secondary" onClick={() => perform(() => window.rdm.openArtNetDevices())}>Art-Net Devices</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('sacn'))}>sACN Viewer</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('artnet'))}>Art-Net Viewer</button>

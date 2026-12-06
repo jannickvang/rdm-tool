@@ -6,7 +6,7 @@ function formatTime(value: number): string {
   return value ? new Date(value).toLocaleString() : 'Never'
 }
 
-export default function DatabaseModal({ state, fixtures, fixtureIdsToEnroll, update, close }: { state: FixtureDatabaseState; fixtures: Fixture[]; fixtureIdsToEnroll: string[]; update: (state: FixtureDatabaseState) => void; close: () => void }) {
+export default function DatabaseModal({ state, fixtures, fixtureIdsToEnroll, update, close, standalone = false }: { state: FixtureDatabaseState; fixtures: Fixture[]; fixtureIdsToEnroll: string[]; update: (state: FixtureDatabaseState) => void; close: () => void; standalone?: boolean }) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string>()
   const [newName, setNewName] = useState('')
@@ -47,7 +47,7 @@ export default function DatabaseModal({ state, fixtures, fixtureIdsToEnroll, upd
     } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
     finally { setBusy(false) }
   }
-  return <div className="overlay database-overlay" onClick={event => { if (event.target === event.currentTarget) close() }}>
+  return <div className={`overlay database-overlay ${standalone ? 'database-standalone' : ''}`} onClick={event => { if (!standalone && event.target === event.currentTarget) close() }}>
     <section className="modal database-modal" role="dialog" aria-modal="true" aria-labelledby="database-title" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close() } }}>
       <div className="modal-top"><div><div className="eyebrow">FIXTURE LOG & OPERATING HOURS</div><h2 id="database-title">Database logs & hours</h2><p>Persistent fixture history, runtime and RDM hour counters.</p></div><button className="icon-button" aria-label="Close logs and hours" autoFocus onClick={close}>×</button></div>
       <div className="database-toolbar">

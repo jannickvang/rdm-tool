@@ -30,7 +30,7 @@ beforeEach(() => {
   setLabel = vi.fn<Bridge['setLabel']>(async () => {})
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), readCustomPid: vi.fn(), databaseState: vi.fn(async () => ({ databases: [] })), createDatabase: vi.fn(async () => ({ databases: [] })), renameDatabase: vi.fn(async () => ({ databases: [] })), deleteDatabase: vi.fn(async () => ({ databases: [] })), activateDatabase: vi.fn(async () => ({ databases: [] })), enrollFixtures: vi.fn(async () => ({ databases: [] })), removeFixtures: vi.fn(async () => ({ databases: [] })), exportDatabase: vi.fn(async () => undefined), onDatabaseState: vi.fn(() => () => {}), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), readCustomPid: vi.fn(), databaseState: vi.fn(async () => ({ databases: [] })), createDatabase: vi.fn(async () => ({ databases: [] })), renameDatabase: vi.fn(async () => ({ databases: [] })), deleteDatabase: vi.fn(async () => ({ databases: [] })), activateDatabase: vi.fn(async () => ({ databases: [] })), enrollFixtures: vi.fn(async () => ({ databases: [] })), removeFixtures: vi.fn(async () => ({ databases: [] })), exportDatabase: vi.fn(async () => undefined), openDatabaseView: vi.fn(async () => {}), onDatabaseState: vi.fn(() => () => {}), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify, setAddress: vi.fn(),
@@ -116,7 +116,7 @@ it('reads manufacturer-specific sensor PIDs and displays raw response bytes', as
   expect(dialog.textContent).toContain('ASCII: .*A')
 })
 
-it('badges enrolled fixtures and opens the searchable database log view', async () => {
+it('badges enrolled fixtures and opens the separate database log window', async () => {
   const databaseState = {
     activeId: 'db-1',
     databases: [{ id: 'db-1', name: 'Main Venue', createdAt: 1, updatedAt: 2, fixtures: [{
@@ -129,12 +129,8 @@ it('badges enrolled fixtures and opens the searchable database log view', async 
   await render()
   expect(rows()[0].textContent).toContain('DB')
   await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Logs & Hours'))!)
-  const dialog = container.querySelector<HTMLElement>('.database-modal')!
-  expect(dialog.textContent).toContain('Main Venue')
-  expect(dialog.textContent).toContain('980 h')
-  const fixtureRow = dialog.querySelector<HTMLTableRowElement>('tbody tr')!
-  await click(fixtureRow)
-  expect(dialog.textContent).toContain('Hours snapshot: Device 1420h / Lamp 980h')
+  expect(window.rdm.openDatabaseView).toHaveBeenCalledOnce()
+  expect(container.querySelector('.database-modal')).toBeNull()
 })
 
 it('starts the sACN viewer, displays values and releases its listener', async () => {

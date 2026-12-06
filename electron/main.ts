@@ -15,6 +15,7 @@ let mainReady = false
 let pendingNodes = false
 let devicesWindow: BrowserWindow | null = null
 let databases: FixtureDatabaseStore | undefined
+const databaseWindows = new Set<BrowserWindow>()
 const receiver = new SacnReceiver()
 const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer; catalog: SacnCatalog | ArtNetCatalog }>()
 const controller = new Controller(snapshot => {
@@ -27,6 +28,9 @@ const controller = new Controller(snapshot => {
     session.viewer.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
     session.catalog.connectionChanged(snapshot.mode === 'network' && snapshot.connected, snapshot.interfaceId)
     if (!session.window.isDestroyed()) session.window.webContents.send('rdm:snapshot', snapshot)
+  }
+  for (const databaseWindow of databaseWindows) {
+    if (!databaseWindow.isDestroyed()) databaseWindow.webContents.send('rdm:snapshot', snapshot)
   }
   if (devicesWindow && !devicesWindow.isDestroyed()) devicesWindow.webContents.send('rdm:snapshot', snapshot)
   window?.webContents.send('rdm:snapshot', snapshot)
@@ -71,6 +75,7 @@ async function openArtNetDevices() {
     devicesWindow.focus()
     return
   }
+
   const deviceWindow = new BrowserWindow({
     width: 1200, height: 750, minWidth: 850, minHeight: 500,
     backgroundColor: '#0b0e13', title: 'Art-Net Devices',
@@ -86,6 +91,26 @@ async function openArtNetDevices() {
     } else await deviceWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: 'view=artnet-devices' })
   } catch (error) {
     if (!deviceWindow.isDestroyed()) deviceWindow.close()
+    throw error
+  }
+}
+
+async function openDatabaseView() {
+  const databaseWindow = new BrowserWindow({
+    width: 1350, height: 850, minWidth: 850, minHeight: 500,
+    backgroundColor: '#0b0e13', title: 'Fixture Logs & Hours',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  })
+  databaseWindows.add(databaseWindow)
+  databaseWindow.on('closed', () => { databaseWindows.delete(databaseWindow) })
+  try {
+    if (process.env.VITE_DEV_SERVER_URL) {
+      const url = new URL(process.env.VITE_DEV_SERVER_URL)
+      url.hash = 'view=fixture-databases'
+      await databaseWindow.loadURL(url.toString())
+    } else await databaseWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: 'view=fixture-databases' })
+  } catch (error) {
+    databaseWindow.close()
     throw error
   }
 }
@@ -109,6 +134,12 @@ function addViewerMenu() {
     role: windowItem?.role ?? 'windowMenu' as const,
     submenu: Menu.buildFromTemplate([
       { id: 'open-network-nodes', label: 'Network Nodes', click: showNetworkNodes },
+      { id: 'open-fixture-databases', label: 'Fixture Logs & Hours', click: () => {
+        void openDatabaseView().catch(error => {
+          console.error('Could not open fixture logs:', error)
+          dialog.showErrorBox('Could not open fixture logs', error instanceof Error ? error.message : String(error))
+        })
+      } },
       { id: 'open-artnet-devices', label: 'Art-Net Devices', click: () => {
         void openArtNetDevices().catch(error => {
           console.error('Could not open Art-Net devices:', error)
@@ -202,6 +233,10 @@ ipcMain.handle('rdm:custom-pid', (_, id: unknown, pid: unknown, data: unknown) =
   return controller.readCustomPid(id, pid, data)
 })
 ipcMain.handle('databases:state', () => getDatabases().snapshot())
+ipcMain.handle('databases:open-window', event => {
+  if (event.sender !== window?.webContents) throw new Error('Invalid database window request')
+  return openDatabaseView()
+})
 ipcMain.handle('databases:create', (_, name: unknown) => {
   if (typeof name !== 'string') throw new Error('Invalid database name')
   return getDatabases().create(name)
@@ -313,6 +348,9 @@ function getDatabases(): FixtureDatabaseStore {
   if (!databases) {
     databases = new FixtureDatabaseStore(path.join(app.getPath('userData'), 'databases'), state => {
       window?.webContents.send('databases:state', state)
+      for (const databaseWindow of databaseWindows) {
+        if (!databaseWindow.isDestroyed()) databaseWindow.webContents.send('databases:state', state)
+      }
     })
     databases.observe(controller.snapshot().fixtures)
   }

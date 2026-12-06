@@ -204,6 +204,7 @@ export interface Bridge {
   enrollFixtures(databaseId: string, ids: string[]): Promise<FixtureDatabaseState>
   removeFixtures(databaseId: string, uids: string[]): Promise<FixtureDatabaseState>
   exportDatabase(id: string): Promise<string | undefined>
+  openDatabaseView(): Promise<void>
   onDatabaseState(callback: (state: FixtureDatabaseState) => void): () => void
   startSacnViewer(universe: number): Promise<void>
   stopSacnViewer(): Promise<void>
