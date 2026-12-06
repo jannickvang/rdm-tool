@@ -74,7 +74,8 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   expect(artnet.enabled).toBe(false)
   expect(mocks.menu.items[0].label).toBe('Edit')
   expect(mocks.menu.items[1].submenu?.items.some(item => item.role === 'minimize')).toBe(true)
-  expect(mocks.menu.items.map(item => item.label)).toEqual(['Edit', 'Window', 'Database'])
+  expect(mocks.menu.items.map(item => item.label)).toEqual(['Edit', 'Window', 'Tools', 'Database'])
+  expect(mocks.menu.items[1].submenu?.items.some(item => item.id === 'open-network-nodes')).toBe(false)
   nodes.click!()
   expect(mocks.windows[0].webContents.send).not.toHaveBeenCalledWith('rdm:open-nodes')
   const ready = mocks.on.mock.calls.find(([channel]) => channel === 'rdm:main-ready')![1]
@@ -109,8 +110,10 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   stateHandler()
   stateHandler()
   expect(mocks.menu.items.filter(item => item.label === 'Database')).toHaveLength(1)
+  expect(mocks.menu.items.filter(item => item.label === 'Tools')).toHaveLength(1)
   expect(mocks.menu.getMenuItemById('open-network-nodes')).toBeDefined()
-  expect(mocks.menu.items[1].submenu?.items.filter(item => item.id === 'open-network-nodes')).toHaveLength(1)
+  expect(mocks.menu.items[1].submenu?.items.filter(item => item.id === 'open-network-nodes')).toHaveLength(0)
+  expect(mocks.menu.items[2].submenu?.items.filter(item => item.id === 'open-network-nodes')).toHaveLength(1)
   const createHandler = mocks.handle.mock.calls.find(([channel]) => channel === 'databases:create')?.[1]
   const first = await createHandler({}, `Menu Database ${Date.now()}`)
   const second = await createHandler({}, `Tour Database ${Date.now()}`)

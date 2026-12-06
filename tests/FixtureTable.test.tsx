@@ -62,6 +62,12 @@ it('shows the requested columns and a read-only mode', async () => {
   expect(rows()[0].cells[4].textContent).toBe('Basic')
   expect(rows()[0].querySelector('select')).toBeNull()
   expect(container.textContent).toContain('POLLING · 60S')
+  expect(Array.from(container.querySelectorAll('.control-bar button')).map(button => button.textContent?.trim())).not.toEqual(expect.arrayContaining([
+    expect.stringContaining('Network Nodes'),
+    expect.stringContaining('Art-Net Devices'),
+    expect.stringContaining('sACN Viewer'),
+    expect.stringContaining('Art-Net Viewer')
+  ]))
 })
 
 it('opens sensor readings and shows individual read failures', async () => {
@@ -225,13 +231,13 @@ it('lists sACN discoveries and listens on double-click', async () => {
   expect(window.rdm.startSacnViewer).toHaveBeenCalledWith(42)
 })
 
-it('opens independent viewer windows from the toolbar', async () => {
+it('does not expose viewer windows in the toolbar', async () => {
   window.rdm.snapshot = vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data }))
   await render()
-  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'sACN Viewer')!)
-  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'sACN Viewer')!)
-  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Art-Net Viewer')!)
-  expect(vi.mocked(window.rdm.openViewer).mock.calls).toEqual([['sacn'], ['sacn'], ['artnet']])
+  const actions = Array.from(container.querySelectorAll('.control-bar button')).map(button => button.textContent)
+  expect(actions).not.toContain('sACN Viewer')
+  expect(actions).not.toContain('Art-Net Viewer')
+  expect(window.rdm.openViewer).not.toHaveBeenCalled()
 })
 
 it('shows total and online fixture counts in the summary, independent of filters', async () => {

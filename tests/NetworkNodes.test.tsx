@@ -125,9 +125,10 @@ it('sorts nodes, opens IP addresses, and closes only when clicking outside', asy
     setPersonality: vi.fn(), setLabel: vi.fn(), clearTable: vi.fn(), simulateOnline: vi.fn(), simulateAddress: vi.fn()
   }
   try {
+    let openNodes!: () => void
+    window.rdm.onOpenNodes = vi.fn(callback => { openNodes = callback; return () => {} })
     await act(async () => { root.render(<App />) })
-    const open = () => Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Network Nodes'))!
-    await act(async () => { open().click() })
+    await act(async () => openNodes())
     const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!
     const names = () => Array.from(dialog.querySelectorAll<HTMLTableRowElement>('tbody tr'), row => row.cells[0].textContent)
     const ips = () => Array.from(dialog.querySelectorAll<HTMLTableRowElement>('tbody tr'), row => row.cells[1].querySelector('button')?.textContent)
@@ -152,7 +153,7 @@ it('sorts nodes, opens IP addresses, and closes only when clicking outside', asy
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
     await act(async () => { dialog.parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    await act(async () => { open().click() })
+    await act(async () => openNodes())
     await act(async () => { container.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     expect(container.querySelector('[role="dialog"]')).toBeNull()
   } finally { await act(async () => root.unmount()); container.remove() }

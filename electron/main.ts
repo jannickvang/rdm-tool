@@ -122,7 +122,7 @@ function addViewerMenu() {
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
     { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, { role: 'help' }
   ]).items
-  const defaultItems = currentItems.filter(item => item.label !== 'Database')
+  const defaultItems = currentItems.filter(item => item.label !== 'Database' && item.label !== 'Tools')
   const windowItem = defaultItems.find(item => item.role?.toLowerCase() === 'windowmenu' || item.role?.toLowerCase() === 'window' || item.label === 'Window')
   const customWindowIds = new Set(['open-network-nodes', 'open-artnet-devices', 'open-sacn-viewer', 'open-artnet-viewer'])
   const originalWindowItems = windowItem?.submenu?.items.filter(item => !item.id || !customWindowIds.has(item.id)) ?? []
@@ -137,19 +137,21 @@ function addViewerMenu() {
   const windowMenu = {
     label: windowItem?.label || 'Window',
     role: windowItem?.role ?? 'windowMenu' as const,
+    submenu: Menu.buildFromTemplate(originalWindowItems.length ? originalWindowItems : [{ role: 'minimize' as const }, { role: 'close' as const }])
+  }
+  const toolsMenu = {
+    label: 'Tools',
     submenu: Menu.buildFromTemplate([
-      { id: 'open-network-nodes', label: 'Network Nodes', click: showNetworkNodes },
+      { id: 'open-sacn-viewer', label: 'sACN Viewer', enabled: connected, click: () => open('sacn') },
+      { id: 'open-artnet-viewer', label: 'Art-Net Viewer', enabled: connected, click: () => open('artnet') },
+      { type: 'separator' as const },
       { id: 'open-artnet-devices', label: 'Art-Net Devices', click: () => {
         void openArtNetDevices().catch(error => {
           console.error('Could not open Art-Net devices:', error)
           dialog.showErrorBox('Could not open Art-Net devices', error instanceof Error ? error.message : String(error))
         })
       } },
-      { type: 'separator' as const },
-      { id: 'open-sacn-viewer', label: 'New sACN Viewer', enabled: connected, click: () => open('sacn') },
-      { id: 'open-artnet-viewer', label: 'New Art-Net Viewer', enabled: connected, click: () => open('artnet') },
-      { type: 'separator' as const },
-      ...(originalWindowItems.length ? originalWindowItems : [{ role: 'minimize' as const }, { role: 'close' as const }])
+      { id: 'open-network-nodes', label: 'Network Nodes', click: showNetworkNodes }
     ])
   }
   const databaseMenu = {
@@ -175,10 +177,10 @@ function addViewerMenu() {
   }
   const items: unknown[] = []
   for (const item of defaultItems) {
-    if (item === windowItem) items.push(windowMenu, databaseMenu)
+    if (item === windowItem) items.push(windowMenu, toolsMenu, databaseMenu)
     else items.push(item)
   }
-  if (!windowItem) items.push(windowMenu, databaseMenu)
+  if (!windowItem) items.push(windowMenu, toolsMenu, databaseMenu)
   Menu.setApplicationMenu(Menu.buildFromTemplate(items as MenuItemConstructorOptions[]))
 }
 
