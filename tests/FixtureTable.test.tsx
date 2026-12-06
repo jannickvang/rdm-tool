@@ -30,7 +30,7 @@ beforeEach(() => {
   setLabel = vi.fn<Bridge['setLabel']>(async () => {})
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), readCustomPid: vi.fn(), databaseState: vi.fn(async () => ({ databases: [] })), createDatabase: vi.fn(async () => ({ databases: [] })), renameDatabase: vi.fn(async () => ({ databases: [] })), deleteDatabase: vi.fn(async () => ({ databases: [] })), activateDatabase: vi.fn(async () => ({ databases: [] })), enrollFixtures: vi.fn(async () => ({ databases: [] })), removeFixtures: vi.fn(async () => ({ databases: [] })), exportDatabase: vi.fn(async () => undefined), openDatabaseView: vi.fn(async () => {}), onDatabaseState: vi.fn(() => () => {}), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), readCustomPid: vi.fn(), databaseState: vi.fn(async () => ({ databases: [] })), createDatabase: vi.fn(async () => ({ databases: [] })), renameDatabase: vi.fn(async () => ({ databases: [] })), deleteDatabase: vi.fn(async () => ({ databases: [] })), activateDatabase: vi.fn(async () => ({ databases: [] })), enrollFixtures: vi.fn(async () => ({ databases: [] })), removeFixtures: vi.fn(async () => ({ databases: [] })), exportDatabase: vi.fn(async () => undefined), openDatabaseView: vi.fn(async () => {}), databaseWebState: vi.fn(async () => ({ running: false, urls: [] })), startDatabaseWeb: vi.fn(async () => ({ running: true, urls: ["http://127.0.0.1:8799/"] })), stopDatabaseWeb: vi.fn(async () => ({ running: false, urls: [] })), onDatabaseState: vi.fn(() => () => {}), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify, setAddress: vi.fn(),
@@ -131,6 +131,16 @@ it('badges enrolled fixtures and opens the separate database log window', async 
   await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Logs & Hours'))!)
   expect(window.rdm.openDatabaseView).toHaveBeenCalledOnce()
   expect(container.querySelector('.database-modal')).toBeNull()
+})
+
+it('starts read-only LAN web access and shows its URL', async () => {
+  await render()
+  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Web Access'))!)
+  const dialog = container.querySelector<HTMLElement>('.web-access-modal')!
+  expect(dialog.textContent).toContain('Web access is stopped')
+  await click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent?.includes('Start web access'))!)
+  expect(window.rdm.startDatabaseWeb).toHaveBeenCalledOnce()
+  expect(dialog.textContent).toContain('http://127.0.0.1:8799/')
 })
 
 it('starts the sACN viewer, displays values and releases its listener', async () => {

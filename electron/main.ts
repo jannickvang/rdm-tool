@@ -8,6 +8,7 @@ import { ArtNetViewer } from './artnet-viewer'
 import { SacnReceiver } from './sacn-receiver'
 import { ArtNetCatalog, SacnCatalog } from './universe-catalog'
 import { FixtureDatabaseStore } from './fixture-databases'
+import { DatabaseWebServer } from './database-web-server'
 import type { UniverseCatalogState, ViewerState } from '../src/types'
 
 let window: BrowserWindow | null = null
@@ -15,6 +16,7 @@ let mainReady = false
 let pendingNodes = false
 let devicesWindow: BrowserWindow | null = null
 let databases: FixtureDatabaseStore | undefined
+let databaseWeb: DatabaseWebServer | undefined
 const databaseWindows = new Set<BrowserWindow>()
 const receiver = new SacnReceiver()
 const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer; catalog: SacnCatalog | ArtNetCatalog }>()
@@ -237,6 +239,9 @@ ipcMain.handle('databases:open-window', event => {
   if (event.sender !== window?.webContents) throw new Error('Invalid database window request')
   return openDatabaseView()
 })
+ipcMain.handle('databases:web-state', () => getDatabaseWeb().state())
+ipcMain.handle('databases:web-start', () => getDatabaseWeb().start())
+ipcMain.handle('databases:web-stop', () => getDatabaseWeb().stop())
 ipcMain.handle('databases:create', (_, name: unknown) => {
   if (typeof name !== 'string') throw new Error('Invalid database name')
   return getDatabases().create(name)
@@ -342,6 +347,7 @@ app.whenReady().then(() => {
   addViewerMenu()
   app.on('activate', () => { if (!window) createWindow() })
 })
+app.on('before-quit', () => { void databaseWeb?.stop() })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 
 function getDatabases(): FixtureDatabaseStore {
@@ -355,4 +361,9 @@ function getDatabases(): FixtureDatabaseStore {
     databases.observe(controller.snapshot().fixtures)
   }
   return databases
+}
+
+function getDatabaseWeb(): DatabaseWebServer {
+  databaseWeb ??= new DatabaseWebServer(() => getDatabases().snapshot())
+  return databaseWeb
 }

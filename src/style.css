@@ -102,6 +102,15 @@
 .database-event-dot.label { background: #e0b969; }
 .database-event time { font: 9px 'IBM Plex Mono', monospace; }
 .database-event p { margin: 0; color: #b9c1ce; }
+.web-access-modal { width: min(560px, 100%); }
+.web-access-status { display: flex; align-items: center; gap: 12px; margin: 23px 0 15px; padding: 14px; border: 1px solid #3a4250; border-radius: 7px; background: #171d26; color: #8994a4; }
+.web-access-status.running { border-color: #47745e; color: #74d7ad; background: #192b25; }
+.web-access-status strong, .web-access-status span { display: block; }
+.web-access-status strong { margin-bottom: 3px; color: #e0e6ef; font-size: 12px; }
+.web-access-status span { color: #8994a4; font-size: 10px; }
+.web-access-urls { display: grid; gap: 8px; }
+.web-access-urls > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid #303744; border-radius: 6px; background: #10151c; }
+.web-access-urls code { overflow-wrap: anywhere; color: #cbd5ff; font-size: 11px; }
 
 :root { color-scheme: dark; font-family: 'DM Sans', sans-serif; color: #e8ebf1; background: #0a0d12; font-synthesis: none; }
 * { box-sizing: border-box; }

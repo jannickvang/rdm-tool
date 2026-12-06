@@ -170,6 +170,11 @@ export interface FixtureDatabaseState {
   databases: FixtureDatabase[]
 }
 
+export interface DatabaseWebState {
+  running: boolean
+  urls: string[]
+}
+
 export interface Snapshot {
   mode: 'simulator' | 'network'
   connected: boolean
@@ -205,6 +210,9 @@ export interface Bridge {
   removeFixtures(databaseId: string, uids: string[]): Promise<FixtureDatabaseState>
   exportDatabase(id: string): Promise<string | undefined>
   openDatabaseView(): Promise<void>
+  databaseWebState(): Promise<DatabaseWebState>
+  startDatabaseWeb(): Promise<DatabaseWebState>
+  stopDatabaseWeb(): Promise<DatabaseWebState>
   onDatabaseState(callback: (state: FixtureDatabaseState) => void): () => void
   startSacnViewer(universe: number): Promise<void>
   stopSacnViewer(): Promise<void>

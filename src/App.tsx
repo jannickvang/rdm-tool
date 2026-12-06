@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Cable, Check, ChevronDown, CircleDot, Crosshair, Database, History, Lightbulb, LightbulbOff, Network, Plus, RefreshCw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Cable, Check, ChevronDown, CircleDot, Crosshair, Database, Globe2, History, Lightbulb, LightbulbOff, Network, Plus, RefreshCw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
 import PatchModal from './PatchModal'
 import SensorModal from './SensorModal'
 import DatabaseModal from './DatabaseModal'
+import DatabaseWebModal from './DatabaseWebModal'
 import type { Fixture, FixtureDatabaseState, NetworkInterface, Personality, Snapshot } from './types'
 import { artNetUniverses, conflicts, groupNodes, portLabel, universe, universeNumber, universeProtocol, universeValue } from './utils'
 
@@ -94,6 +95,7 @@ export default function App() {
   const [wizard, setWizard] = useState<string[] | null>(null)
   const [nodesOpen, setNodesOpen] = useState(false)
   const [databaseOpen, setDatabaseOpen] = useState(false)
+  const [databaseWebOpen, setDatabaseWebOpen] = useState(false)
   const [databaseFixtureIds, setDatabaseFixtureIds] = useState<string[]>([])
   const [databaseState, setDatabaseState] = useState<FixtureDatabaseState>({ databases: [] })
   const [nodesError, setNodesError] = useState('')
@@ -365,6 +367,7 @@ export default function App() {
               else perform(async () => { setDatabaseState(await window.rdm.activateDatabase(event.target.value || undefined)) })
             }}><option value="">None</option>{databaseState.databases.map(database => <option key={database.id} value={database.id}>{database.name}</option>)}<option value="__new__">+ New Database</option></select><ChevronDown size={13} /></label>
             <button className="button secondary" onClick={() => perform(() => window.rdm.openDatabaseView())}><History size={15} /> Logs & Hours</button>
+            <button className="button secondary" onClick={() => setDatabaseWebOpen(true)}><Globe2 size={15} /> Web Access</button>
             <button className="button secondary" onClick={() => perform(() => window.rdm.openArtNetDevices())}>Art-Net Devices</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('sacn'))}>sACN Viewer</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('artnet'))}>Art-Net Viewer</button>
@@ -472,6 +475,7 @@ export default function App() {
         </section>
       </div>}
       {databaseOpen && <DatabaseModal state={databaseState} fixtures={snapshot.fixtures} fixtureIdsToEnroll={databaseFixtureIds} update={state => { setDatabaseState(state); setDatabaseFixtureIds([]) }} close={() => setDatabaseOpen(false)} />}
+      {databaseWebOpen && <DatabaseWebModal close={() => setDatabaseWebOpen(false)} report={report} />}
       {sensorFixture && <SensorModal fixture={sensorFixture} connected={snapshot.connected} network={snapshot.mode === 'network'} close={() => setSensorFixtureId(null)} />}
       {wizard && <PatchModal ids={wizard} fixtures={snapshot.fixtures} close={() => setWizard(null)} report={report} runBackground={runBackground} backgroundErrors={backgroundErrors} />}
     </div>
