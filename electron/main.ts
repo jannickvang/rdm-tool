@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import fs from 'node:fs'
 import path from 'node:path'
 import { isIP } from 'node:net'
 import { Controller, interfaces } from './controller'
@@ -6,15 +7,18 @@ import { SacnViewer } from './sacn-viewer'
 import { ArtNetViewer } from './artnet-viewer'
 import { SacnReceiver } from './sacn-receiver'
 import { ArtNetCatalog, SacnCatalog } from './universe-catalog'
+import { FixtureDatabaseStore } from './fixture-databases'
 import type { UniverseCatalogState, ViewerState } from '../src/types'
 
 let window: BrowserWindow | null = null
 let mainReady = false
 let pendingNodes = false
 let devicesWindow: BrowserWindow | null = null
+let databases: FixtureDatabaseStore | undefined
 const receiver = new SacnReceiver()
 const viewers = new Map<number, { window: BrowserWindow; viewer: SacnViewer | ArtNetViewer; catalog: SacnCatalog | ArtNetCatalog }>()
 const controller = new Controller(snapshot => {
+  databases?.observe(snapshot.fixtures)
   for (const id of ['open-sacn-viewer', 'open-artnet-viewer']) {
     const item = Menu.getApplicationMenu()?.getMenuItemById(id)
     if (item) item.enabled = snapshot.mode === 'network' && snapshot.connected
@@ -31,7 +35,7 @@ const controller = new Controller(snapshot => {
     if (session.viewer instanceof ArtNetViewer) session.viewer.receive(data, ip)
     if (session.catalog instanceof ArtNetCatalog) session.catalog.receive(data, ip)
   }
-})
+}, fixture => databases?.hasUid(fixture.uid) ?? false)
 
 async function openViewer(protocol: 'sacn' | 'artnet') {
   const viewerWindow = new BrowserWindow({
@@ -197,6 +201,48 @@ ipcMain.handle('rdm:custom-pid', (_, id: unknown, pid: unknown, data: unknown) =
   if (typeof id !== 'string' || typeof pid !== 'number' || !Array.isArray(data)) throw new Error('Invalid custom PID request')
   return controller.readCustomPid(id, pid, data)
 })
+ipcMain.handle('databases:state', () => getDatabases().snapshot())
+ipcMain.handle('databases:create', (_, name: unknown) => {
+  if (typeof name !== 'string') throw new Error('Invalid database name')
+  return getDatabases().create(name)
+})
+ipcMain.handle('databases:rename', (_, id: unknown, name: unknown) => {
+  if (typeof id !== 'string' || typeof name !== 'string') throw new Error('Invalid database rename request')
+  return getDatabases().rename(id, name)
+})
+ipcMain.handle('databases:delete', (_, id: unknown) => {
+  if (typeof id !== 'string') throw new Error('Invalid database delete request')
+  return getDatabases().delete(id)
+})
+ipcMain.handle('databases:activate', (_, id: unknown) => {
+  if (id !== undefined && id !== null && typeof id !== 'string') throw new Error('Invalid active database')
+  return getDatabases().activate(typeof id === 'string' ? id : undefined)
+})
+ipcMain.handle('databases:enroll', (_, databaseId: unknown, fixtureIds: unknown) => {
+  if (typeof databaseId !== 'string' || !Array.isArray(fixtureIds) || fixtureIds.some(id => typeof id !== 'string')) throw new Error('Invalid fixture enrollment')
+  const fixtures = controller.snapshot().fixtures.filter(fixture => fixtureIds.includes(fixture.id))
+  if (fixtures.length !== fixtureIds.length) throw new Error('One or more fixtures are no longer available')
+  return getDatabases().enroll(databaseId, fixtures)
+})
+ipcMain.handle('databases:remove', (_, databaseId: unknown, uids: unknown) => {
+  if (typeof databaseId !== 'string' || !Array.isArray(uids) || uids.some(uid => typeof uid !== 'string')) throw new Error('Invalid fixture removal')
+  return getDatabases().remove(databaseId, uids)
+})
+ipcMain.handle('databases:export', async (_, id: unknown) => {
+  if (typeof id !== 'string') throw new Error('Invalid database export request')
+  const store = getDatabases()
+  const database = store.snapshot().databases.find(item => item.id === id)
+  if (!database) throw new Error('Fixture database not found')
+  const options = {
+    title: 'Export fixture database',
+    defaultPath: `${database.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')}.csv`,
+    filters: [{ name: 'CSV files', extensions: ['csv'] }]
+  }
+  const selected = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options)
+  if (selected.canceled || !selected.filePath) return undefined
+  await fs.promises.writeFile(selected.filePath, store.exportCsv(id), 'utf8')
+  return selected.filePath
+})
 ipcMain.handle('viewer:open', (event, protocol: unknown) => {
   if (!window || event.sender !== window.webContents || (protocol !== 'sacn' && protocol !== 'artnet')) throw new Error('Invalid viewer request')
   return openViewer(protocol)
@@ -262,3 +308,13 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (!window) createWindow() })
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+
+function getDatabases(): FixtureDatabaseStore {
+  if (!databases) {
+    databases = new FixtureDatabaseStore(path.join(app.getPath('userData'), 'databases'), state => {
+      window?.webContents.send('databases:state', state)
+    })
+    databases.observe(controller.snapshot().fixtures)
+  }
+  return databases
+}

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import os from 'node:os'
-import { Controller } from '../electron/controller'
+import { Controller, RdmResponseError } from '../electron/controller'
 import { artRdm, formatUid, opcode, OPCODE, PID, rdmFrame } from '../electron/protocol'
 
 it('reads sensor definition and value through low-priority RDM requests', async () => {
@@ -48,6 +48,24 @@ it('reads manufacturer-specific PIDs with raw parameter data', async () => {
     await expect(controller.readCustomPid(fixture.id, 0x7fff, [])).rejects.toThrow('manufacturer-specific PID')
     await expect(controller.readCustomPid(fixture.id, 0xffe0, [])).rejects.toThrow('manufacturer-specific PID')
     await expect(controller.readCustomPid(fixture.id, 0x8123, [256])).rejects.toThrow('parameter data')
+  } finally { controller['close']() }
+})
+
+it('polls 32-bit operating hours for tracked fixtures and tolerates unsupported PIDs', async () => {
+  const controller = new Controller(() => {})
+  const fixture = controller['state'].fixtures[0]
+  controller['state'].mode = 'network'
+  const get = vi.fn(async (_id: string, pid: number) => {
+    if (pid === PID.label) return Buffer.from('Front wash L')
+    if (pid === PID.deviceHours) { const data = Buffer.alloc(4); data.writeUInt32BE(1425); return data }
+    throw new RdmResponseError('unknown pid', 1)
+  })
+  controller['get'] = get
+  try {
+    await controller['pollFixtureHours'](fixture.id)
+    expect(fixture).toMatchObject({ deviceHours: 1425, deviceHoursSupported: true, lampHoursSupported: false })
+    await expect(controller['pollFixtureHours'](fixture.id)).resolves.toBeUndefined()
+    expect(get).toHaveBeenCalledTimes(5)
   } finally { controller['close']() }
 })
 

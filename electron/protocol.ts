@@ -2,7 +2,7 @@ import type { NodeInfo, Port, SensorReading } from '../src/types'
 
 const ID = Buffer.from('Art-Net\0', 'ascii')
 export const OPCODE = { poll: 0x2000, pollReply: 0x2100, dmx: 0x5000, todRequest: 0x8000, todData: 0x8100, todControl: 0x8200, rdm: 0x8300, rdmSub: 0x8400 } as const
-export const PID = { deviceInfo: 0x0060, model: 0x0080, manufacturer: 0x0081, label: 0x0082, personality: 0x00e0, personalityDescription: 0x00e1, address: 0x00f0, sensorDefinition: 0x0200, sensorValue: 0x0201, identify: 0x1000 } as const
+export const PID = { deviceInfo: 0x0060, model: 0x0080, manufacturer: 0x0081, label: 0x0082, personality: 0x00e0, personalityDescription: 0x00e1, address: 0x00f0, sensorDefinition: 0x0200, sensorValue: 0x0201, deviceHours: 0x0400, lampHours: 0x0401, identify: 0x1000 } as const
 
 export function parseSensor(number: number, definition: Buffer, value: Buffer): SensorReading {
   if (definition.length < 13 || definition.length > 45 || definition[0] !== number) throw new Error(`Invalid sensor ${number} definition response`)

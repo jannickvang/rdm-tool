@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Cable, Check, ChevronDown, CircleDot, Crosshair, Lightbulb, LightbulbOff, Network, Plus, RefreshCw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Cable, Check, ChevronDown, CircleDot, Crosshair, Database, History, Lightbulb, LightbulbOff, Network, Plus, RefreshCw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
 import PatchModal from './PatchModal'
 import SensorModal from './SensorModal'
-import type { Fixture, NetworkInterface, Personality, Snapshot } from './types'
+import DatabaseModal from './DatabaseModal'
+import type { Fixture, FixtureDatabaseState, NetworkInterface, Personality, Snapshot } from './types'
 import { artNetUniverses, conflicts, groupNodes, portLabel, universe, universeNumber, universeProtocol, universeValue } from './utils'
 
 const initial: Snapshot = { mode: 'simulator', connected: false, interfaceId: '', nodes: [], fixtures: [] }
@@ -79,6 +80,7 @@ export default function App() {
   const menuRef = useRef<HTMLDivElement>(null)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; fixtureId: string } | null>(null)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
+  const [databaseMenuOpen, setDatabaseMenuOpen] = useState(false)
   const [batchChanging, setBatchChanging] = useState(false)
   const [identifyAllRunning, setIdentifyAllRunning] = useState(false)
   const [manualPolling, setManualPolling] = useState(false)
@@ -91,6 +93,9 @@ export default function App() {
   const [backgroundErrors, setBackgroundErrors] = useState<string[]>([])
   const [wizard, setWizard] = useState<string[] | null>(null)
   const [nodesOpen, setNodesOpen] = useState(false)
+  const [databaseOpen, setDatabaseOpen] = useState(false)
+  const [databaseFixtureIds, setDatabaseFixtureIds] = useState<string[]>([])
+  const [databaseState, setDatabaseState] = useState<FixtureDatabaseState>({ databases: [] })
   const [nodesError, setNodesError] = useState('')
   const [nodeSort, setNodeSort] = useState<{ key: 'name' | 'ip'; descending: boolean }>({ key: 'name', descending: false })
   const [nodeFilter, setNodeFilter] = useState<string[] | null>(null)
@@ -99,6 +104,7 @@ export default function App() {
   const [sort, setSort] = useState<{ key: string; descending: boolean }>({ key: 'label', descending: false })
   const [draggingFrom, setDraggingFrom] = useState<string | null>(null)
   const report = useCallback((err: unknown) => setError(err instanceof Error ? err.message : String(err)), [])
+  useEffect(() => window.rdm.onDatabaseState(setDatabaseState), [])
   useEffect(() => window.rdm.onOpenNodes(() => {
     if (batchChanging) { setError('Wait for the current batch operation to finish.'); return }
     setNodesError('')
@@ -113,6 +119,7 @@ export default function App() {
         const state = await window.rdm.snapshot()
         if (!active) return
         setSnapshot(state)
+        setDatabaseState(await window.rdm.databaseState())
         const items = await window.rdm.interfaces()
         if (!active) return
         setAdapters(items)
@@ -153,20 +160,20 @@ export default function App() {
     const first = menu.querySelector<HTMLButtonElement>('button:not(:disabled)')
     if (first) first.focus()
     else menu.focus()
-  }, [contextMenu, modeMenuOpen])
+  }, [contextMenu, modeMenuOpen, databaseMenuOpen])
   useEffect(() => {
     if (!contextMenu) return
     const dismiss = (event: MouseEvent) => { if (!menuRef.current?.contains(event.target as Node)) setContextMenu(null) }
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); if (modeMenuOpen) setModeMenuOpen(false); else setContextMenu(null) } }
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); if (modeMenuOpen) setModeMenuOpen(false); else if (databaseMenuOpen) setDatabaseMenuOpen(false); else setContextMenu(null) } }
     const scroll = (event: Event) => { if (!(event.target instanceof Node) || !menuRef.current?.contains(event.target)) setContextMenu(null) }
     document.addEventListener('mousedown', dismiss)
     document.addEventListener('keydown', key)
     window.addEventListener('scroll', scroll, true)
     return () => { document.removeEventListener('mousedown', dismiss); document.removeEventListener('keydown', key); window.removeEventListener('scroll', scroll, true) }
-  }, [contextMenu, modeMenuOpen])
+  }, [contextMenu, modeMenuOpen, databaseMenuOpen])
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !contextMenu && !labelEdit && !wizard && !nodesOpen && !sensorFixtureId) {
+      if (event.key === 'Escape' && !contextMenu && !labelEdit && !wizard && !nodesOpen && !databaseOpen && !sensorFixtureId) {
         event.preventDefault()
         setSelected([])
         anchor.current = null
@@ -174,7 +181,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [contextMenu, labelEdit, wizard, nodesOpen, sensorFixtureId])
+  }, [contextMenu, labelEdit, wizard, nodesOpen, databaseOpen, sensorFixtureId])
   const run = async (action: () => Promise<void>) => {
     try { setError(''); await action() } catch (err) { report(err); throw err }
   }
@@ -254,6 +261,10 @@ export default function App() {
   const menuFixture = snapshot.fixtures.find(f => f.id === contextMenu?.fixtureId)
   const labelFixture = snapshot.fixtures.find(f => f.id === labelEdit?.id)
   const sensorFixture = snapshot.fixtures.find(f => f.id === sensorFixtureId)
+  const activeDatabase = databaseState.databases.find(database => database.id === databaseState.activeId)
+  const activeDatabaseUids = new Set(activeDatabase?.fixtures.map(fixture => fixture.uid) ?? [])
+  const databaseTargets = menuFixture && selectedIds.includes(menuFixture.id) ? selectedFixtures : menuFixture ? [menuFixture] : []
+  const activeTargetsEnrolled = databaseTargets.length > 0 && databaseTargets.every(fixture => activeDatabaseUids.has(fixture.uid))
   const orderedSelection = () => filtered.filter(f => selectedIds.includes(f.id)).map(f => f.id).concat(selectedIds.filter(id => !filtered.some(f => f.id === id)))
   const selectRow = (id: string, range: boolean, toggle: boolean) => {
     if (busy || batchChanging) return
@@ -316,6 +327,19 @@ export default function App() {
       .catch(err => setLabelError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLabelSaving(false))
   }
+  const enrollInDatabase = async (databaseId: string) => {
+    if (!databaseTargets.length) return
+    setContextMenu(null)
+    setDatabaseMenuOpen(false)
+    const state = await window.rdm.enrollFixtures(databaseId, databaseTargets.map(fixture => fixture.id))
+    setDatabaseState(state)
+  }
+  const removeFromDatabase = async () => {
+    if (!activeDatabase || !databaseTargets.length) return
+    setContextMenu(null)
+    const state = await window.rdm.removeFixtures(activeDatabase.id, databaseTargets.map(fixture => fixture.uid))
+    setDatabaseState(state)
+  }
   const header = (label: string, key: string) => <button className="sort" onClick={() => toggleSort(key)}>{label} <ArrowDownUp size={12} className={sort.key === key ? 'sort-active' : ''} /></button>
   const nodeHeader = (label: string, key: 'name' | 'ip') => <button className="sort" onClick={() => setNodeSort(current => ({ key, descending: current.key === key ? !current.descending : false }))}>{label} {nodeSort.key !== key ? <ArrowDownUp size={12} /> : nodeSort.descending ? <ArrowDown size={12} className="sort-active" /> : <ArrowUp size={12} className="sort-active" />}</button>
   return (
@@ -336,6 +360,11 @@ export default function App() {
             <button className="button secondary" disabled={busy || batchChanging || !snapshot.connected} onClick={() => perform(() => window.rdm.discover(false))}><RefreshCw size={15} /> Discover / Refresh</button>
             <button className="button secondary" disabled={busy || !snapshot.connected || manualPolling || snapshot.polling} onClick={pollNow}><RefreshCw size={15} /> {manualPolling || snapshot.polling ? 'Polling…' : 'Poll now'}</button>
             <button className="button secondary" disabled={batchChanging} onClick={() => { setNodesError(''); setNodesOpen(true) }}><Network size={15} /> Network Nodes</button>
+            <label className="database-switcher"><Database size={15} /><span>Database:</span><select aria-label="Active fixture database" value={databaseState.activeId ?? ''} onChange={event => {
+              if (event.target.value === '__new__') { setDatabaseFixtureIds([]); setDatabaseOpen(true) }
+              else perform(async () => { setDatabaseState(await window.rdm.activateDatabase(event.target.value || undefined)) })
+            }}><option value="">None</option>{databaseState.databases.map(database => <option key={database.id} value={database.id}>{database.name}</option>)}<option value="__new__">+ New Database</option></select><ChevronDown size={13} /></label>
+            <button className="button secondary" onClick={() => { setDatabaseFixtureIds([]); setDatabaseOpen(true) }}><History size={15} /> Logs & Hours</button>
             <button className="button secondary" onClick={() => perform(() => window.rdm.openArtNetDevices())}>Art-Net Devices</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('sacn'))}>sACN Viewer</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('artnet'))}>Art-Net Viewer</button>
@@ -366,10 +395,11 @@ export default function App() {
                   if (batchChanging) return
                   if (!selectedIds.includes(f.id)) { setSelected([f.id]); anchor.current = f.id }
                   setModeMenuOpen(false)
+                  setDatabaseMenuOpen(false)
                   setContextMenu({ x: event.clientX, y: event.clientY, fixtureId: f.id })
                 }}>
                 <td><div className="status-cell"><input type="checkbox" aria-label={`Select ${f.uid}`} checked={selectedIds.includes(f.id)} disabled={batchChanging} onClick={event => event.stopPropagation()} onChange={event => { const native = event.nativeEvent; selectRow(f.id, native instanceof MouseEvent && native.shiftKey, native instanceof MouseEvent && native.shiftKey ? native.metaKey || native.ctrlKey : true) }} /><span className={`status-dot ${snapshot.connected && f.isOnline ? 'online' : 'offline'}`} title={!snapshot.connected ? `Connection unavailable; fixture status cannot be verified${f.lastSeen ? ` · last seen ${new Date(f.lastSeen).toLocaleString()}` : ''}` : f.lastSeen ? `Fixture ${f.isOnline ? 'online' : 'offline'} · last seen ${new Date(f.lastSeen).toLocaleString()}` : 'No RDM response yet'} role="img" aria-label={!snapshot.connected ? 'Connection unavailable' : f.isOnline ? 'Online' : 'Offline'} />{(f.error || f.reachabilityError) && <FixtureWarning size={15} message={fixtureWarning(f, snapshot.connected)} />}</div></td>
-                <td>{f.label || <span className="muted">No label</span>}</td>
+                <td>{activeDatabaseUids.has(f.uid) && <span className="database-badge" title={`Tracked in ${activeDatabase?.name}`}><Database size={11} /> DB</span>}{f.label || <span className="muted">No label</span>}</td>
                 <td><div className="address-cell"><span className="mono">{f.address || '—'}</span>{overlap.has(f.id) && <FixtureWarning size={15} message="DMX address overlap: this fixture shares channels with another fixture in the same universe." />}{f.patchStatus === 'local' && <span className="patch-badge local" title="Patched locally">Patched ✓</span>}{f.patchStatus === 'external' && <span className="patch-badge external" title="Address changed outside this app">Changed externally</span>}</div></td>
                 <td><span className="universe-tag" title={f.port.protocol === 'sacn' ? `RDM Art-Net ${universe(f.port)}` : undefined}>{universeProtocol(f.port)} · {universeValue(f.port)}</span></td>
                 <td><span className="mode-badge">{f.personalities.find(p => p.number === f.personality)?.name || (f.personality ? `Mode ${f.personality}` : 'Unavailable')}</span></td>
@@ -383,9 +413,9 @@ export default function App() {
           </section>
         </div>
       </main>
-      {contextMenu && <div ref={menuRef} className="fixture-context-menu" role="menu" aria-label={modeMenuOpen ? 'Set DMX Mode' : 'Fixture actions'} tabIndex={-1} style={{ left: contextMenu.x, top: contextMenu.y }} onKeyDown={event => {
-        if (event.key === 'ArrowLeft' && modeMenuOpen) { event.preventDefault(); setModeMenuOpen(false); return }
-        if (event.key === 'ArrowRight' && !modeMenuOpen && modes.length && (event.target as HTMLElement).getAttribute('aria-haspopup') === 'menu') { event.preventDefault(); setModeMenuOpen(true); return }
+      {contextMenu && <div ref={menuRef} className="fixture-context-menu" role="menu" aria-label={modeMenuOpen ? 'Set DMX Mode' : databaseMenuOpen ? 'Add to database' : 'Fixture actions'} tabIndex={-1} style={{ left: contextMenu.x, top: contextMenu.y }} onKeyDown={event => {
+        if (event.key === 'ArrowLeft' && (modeMenuOpen || databaseMenuOpen)) { event.preventDefault(); setModeMenuOpen(false); setDatabaseMenuOpen(false); return }
+        if (event.key === 'ArrowRight' && !modeMenuOpen && !databaseMenuOpen && (event.target as HTMLElement).getAttribute('aria-haspopup') === 'menu') { event.preventDefault(); if ((event.target as HTMLElement).dataset.submenu === 'database') setDatabaseMenuOpen(true); else if (modes.length) setModeMenuOpen(true); return }
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         event.preventDefault()
         const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
@@ -393,11 +423,13 @@ export default function App() {
         const index = buttons.findIndex(button => button === document.activeElement)
         buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus()
       }}>
-        {modeMenuOpen ? <><button role="menuitem" onClick={() => setModeMenuOpen(false)}>‹ Back</button><div className="context-heading">Set DMX Mode</div>{modes.map(mode => <button role="menuitem" key={mode.number} onClick={() => changeModes(mode.number)}>{mode.name || `Mode ${mode.number}`} <span>{mode.footprint} ch</span></button>)}</> : <>
+        {modeMenuOpen ? <><button role="menuitem" onClick={() => setModeMenuOpen(false)}>‹ Back</button><div className="context-heading">Set DMX Mode</div>{modes.map(mode => <button role="menuitem" key={mode.number} onClick={() => changeModes(mode.number)}>{mode.name || `Mode ${mode.number}`} <span>{mode.footprint} ch</span></button>)}</> : databaseMenuOpen ? <><button role="menuitem" onClick={() => setDatabaseMenuOpen(false)}>‹ Back</button><div className="context-heading">Add to database</div>{databaseState.databases.map(database => <button role="menuitem" key={database.id} onClick={() => void run(() => enrollInDatabase(database.id)).catch(() => {})}>{database.name} <span>{database.fixtures.filter(fixture => databaseTargets.some(target => target.uid === fixture.uid)).length}/{databaseTargets.length}</span></button>)}<button role="menuitem" onClick={() => { setDatabaseFixtureIds(databaseTargets.map(fixture => fixture.id)); setContextMenu(null); setDatabaseMenuOpen(false); setDatabaseOpen(true) }}>+ New database…</button></> : <>
           <button role="menuitem" disabled={!canPatch} title={backgroundCount || identifyPending.length ? 'Wait for background RDM operations to complete' : !canPatch ? 'All selected fixtures must be online' : undefined} onClick={() => { setContextMenu(null); setWizard(orderedSelection()) }}>Patch</button>
           <button role="menuitem" disabled={!snapshot.connected || !menuFixture?.isOnline} onClick={() => { if (menuFixture) { setLabelError(''); setLabelEdit({ id: menuFixture.id, draft: menuFixture.label }); setContextMenu(null) } }}>Edit label</button>
           <button role="menuitem" onClick={() => { if (menuFixture) { setSensorFixtureId(menuFixture.id); setContextMenu(null) } }}>View sensors</button>
-          {modes.length > 0 && <button role="menuitem" aria-haspopup="menu" aria-expanded={false} onClick={() => setModeMenuOpen(true)}>Set DMX Mode <span>›</span></button>}
+          <button role="menuitem" disabled={!activeDatabase || !databaseTargets.length} onClick={() => void run(() => activeTargetsEnrolled ? removeFromDatabase() : enrollInDatabase(activeDatabase!.id)).catch(() => {})}>{activeTargetsEnrolled ? 'Remove from active database' : `Add to active database (${activeDatabase?.name ?? 'None'})`}</button>
+          {modes.length > 0 && <button role="menuitem" aria-haspopup="menu" aria-expanded={false} data-submenu="modes" onClick={() => setModeMenuOpen(true)}>Set DMX Mode <span>›</span></button>}
+          <button role="menuitem" aria-haspopup="menu" aria-expanded={false} data-submenu="database" onClick={() => setDatabaseMenuOpen(true)}>Add to database… <span>›</span></button>
         </>}
       </div>}
       {labelEdit && <div className="overlay">
@@ -439,6 +471,7 @@ export default function App() {
           </div>
         </section>
       </div>}
+      {databaseOpen && <DatabaseModal state={databaseState} fixtures={snapshot.fixtures} fixtureIdsToEnroll={databaseFixtureIds} update={state => { setDatabaseState(state); setDatabaseFixtureIds([]) }} close={() => setDatabaseOpen(false)} />}
       {sensorFixture && <SensorModal fixture={sensorFixture} connected={snapshot.connected} network={snapshot.mode === 'network'} close={() => setSensorFixtureId(null)} />}
       {wizard && <PatchModal ids={wizard} fixtures={snapshot.fixtures} close={() => setWizard(null)} report={report} runBackground={runBackground} backgroundErrors={backgroundErrors} />}
     </div>

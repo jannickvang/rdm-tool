@@ -35,6 +35,9 @@ export function simulatorData(): { nodes: NodeInfo[]; fixtures: Fixture[] } {
       port: ports[portIndex], manufacturer, model, label, address,
       footprint: modes[modeIndex][0].footprint, personality: 1,
       personalities: modes[modeIndex], sensorCount: 0, sensorCountKnown: true, identify: false,
+      deviceHours: 1420 + Number(modeIndex) * 173 + Number(nodeIndex) * 41,
+      lampHours: 980 + Number(modeIndex) * 121 + Number(nodeIndex) * 37,
+      deviceHoursSupported: true, lampHoursSupported: true,
       lastSeen, isOnline: true, patchStatus: 'initial' as const, simulatedOnline: true
     }))
   }

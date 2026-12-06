@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Snapshot, UniverseCatalogState, ViewerState } from '../src/types'
+import type { FixtureDatabaseState, Snapshot, UniverseCatalogState, ViewerState } from '../src/types'
 
 contextBridge.exposeInMainWorld('rdm', {
   interfaces: () => ipcRenderer.invoke('rdm:interfaces'),
@@ -16,6 +16,19 @@ contextBridge.exposeInMainWorld('rdm', {
   setLabel: (id: string, value: string) => ipcRenderer.invoke('rdm:label', id, value),
   readSensor: (id: string, number: number) => ipcRenderer.invoke('rdm:sensor', id, number),
   readCustomPid: (id: string, pid: number, data: number[]) => ipcRenderer.invoke('rdm:custom-pid', id, pid, data),
+  databaseState: () => ipcRenderer.invoke('databases:state'),
+  createDatabase: (name: string) => ipcRenderer.invoke('databases:create', name),
+  renameDatabase: (id: string, name: string) => ipcRenderer.invoke('databases:rename', id, name),
+  deleteDatabase: (id: string) => ipcRenderer.invoke('databases:delete', id),
+  activateDatabase: (id?: string) => ipcRenderer.invoke('databases:activate', id),
+  enrollFixtures: (databaseId: string, ids: string[]) => ipcRenderer.invoke('databases:enroll', databaseId, ids),
+  removeFixtures: (databaseId: string, uids: string[]) => ipcRenderer.invoke('databases:remove', databaseId, uids),
+  exportDatabase: (id: string) => ipcRenderer.invoke('databases:export', id),
+  onDatabaseState: (callback: (state: FixtureDatabaseState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: FixtureDatabaseState) => callback(state)
+    ipcRenderer.on('databases:state', listener)
+    return () => ipcRenderer.removeListener('databases:state', listener)
+  },
   openViewer: (protocol: 'sacn' | 'artnet') => ipcRenderer.invoke('viewer:open', protocol),
   setFlicker: (enabled: boolean) => ipcRenderer.invoke('viewer:flicker', enabled),
   startSacnViewer: (universe: number) => ipcRenderer.invoke('viewer:sacn-start', universe),

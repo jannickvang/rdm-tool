@@ -33,7 +33,9 @@ interface Pending {
 interface QueuedTask { priority: number; run: () => Promise<void> }
 interface RdmRoute { ip: string; uid: string; index: number; net: number; address: number }
 const rdmRoute = (f: Fixture): RdmRoute => ({ ip: f.nodeIp, uid: f.uid, index: f.port.index, net: f.port.net, address: f.port.address })
-class RdmResponseError extends Error {}
+export class RdmResponseError extends Error {
+  constructor(message: string, readonly nackCode?: number) { super(message) }
+}
 class RdmTimeoutError extends Error {}
 
 export class Controller {
@@ -62,7 +64,8 @@ export class Controller {
   private initialized = new Set<string>()
   private luminexLoading = new Set<string>()
   private luminexAbort = new AbortController()
-  constructor(private publish: (state: Snapshot) => void, private receiveArtDmx?: (data: Buffer, ip: string) => void) { this.startPolling() }
+  private simulatorStartedAt = Date.now()
+  constructor(private publish: (state: Snapshot) => void, private receiveArtDmx?: (data: Buffer, ip: string) => void, private trackFixture: (fixture: Fixture) => boolean = () => false) { this.startPolling() }
   snapshot(): Snapshot { return structuredClone({ ...this.state, polling: this.polling }) }
   private emit() { this.publish(this.snapshot()) }
   private startPolling() {
@@ -168,6 +171,7 @@ export class Controller {
     this.emit()
     if (mode === 'simulator') {
       this.simulator = simulatorData()
+      this.simulatorStartedAt = Date.now()
       Object.assign(this.state, structuredClone(this.simulator), { connected: true })
       this.startPolling()
       this.emit()
@@ -394,6 +398,11 @@ export class Controller {
             if (simulated.simulatedOnline) {
               this.observedAddress(fixture, simulated.address)
               fixture.identify = simulated.identify
+              const elapsedMinutes = Math.floor((now - this.simulatorStartedAt) / 60_000)
+              fixture.deviceHours = (simulated.deviceHours ?? 0) + elapsedMinutes
+              fixture.lampHours = (simulated.lampHours ?? 0) + Math.floor(elapsedMinutes / 2)
+              fixture.deviceHoursSupported = true
+              fixture.lampHoursSupported = true
             }
             else this.missed(fixture)
           }
@@ -420,6 +429,7 @@ export class Controller {
             if (this.luminexAbsent.has(id)) return
             this.observedAddress(fixture, response.readUInt16BE(0))
             if (!this.initialized.has(id)) this.startRefresh(id)
+            else if (this.trackFixture(fixture)) await this.pollFixtureHours(id)
           } catch (error) {
             if (generation !== this.generation) throw error
             if (this.luminexAbsent.has(id)) return
@@ -552,7 +562,8 @@ export class Controller {
       if (fixture) { this.seen(fixture); this.emit() }
       if (response.responseType === 0) pending.resolve(response.data)
       else if (response.responseType === 2 && response.data.length >= 2) {
-        const error = new RdmResponseError(`RDM NACK 0x${response.data.readUInt16BE(0).toString(16).padStart(4, '0')} for ${pending.uid}, PID 0x${response.pid.toString(16)} from ${ip}`)
+        const nackCode = response.data.readUInt16BE(0)
+        const error = new RdmResponseError(`RDM NACK 0x${nackCode.toString(16).padStart(4, '0')} for ${pending.uid}, PID 0x${response.pid.toString(16)} from ${ip}`, nackCode)
         console.warn(`[Art-Net RX] ${error.message}`)
         pending.reject(error)
       }
@@ -677,7 +688,30 @@ export class Controller {
     try { const identify = await this.enqueue(0, () => this.get(id, PID.identify)); check(); if (identify.length !== 1 || identify[0] > 1) throw new Error('Invalid identify response'); f.identify = identify[0] === 1; f.identifyUncertain = false } catch (error) { check(); errors.push(`Identify: ${String(error)}`) }
     f.error = errors.length ? errors.join('\n') : undefined
     if (f.error) console.warn(`[RDM] Fixture information for ${f.uid}: ${f.error}`)
+    if (this.trackFixture(f)) await this.pollFixtureHours(id)
     this.emit()
+  }
+  private async pollFixtureHours(id: string) {
+    const fixture = this.fixture(id)
+    try {
+      fixture.label = string(await this.get(id, PID.label))
+    } catch (error) {
+      if (!(error instanceof RdmResponseError)) console.warn(`[RDM] DEVICE_LABEL for ${fixture.uid}: ${String(error)}`)
+    }
+    const read = async (pid: number, value: 'deviceHours' | 'lampHours', supported: 'deviceHoursSupported' | 'lampHoursSupported') => {
+      if (fixture[supported] === false) return
+      try {
+        const response = await this.get(id, pid)
+        if (response.length !== 4) throw new Error(`Invalid ${pid === PID.deviceHours ? 'DEVICE_HOURS' : 'LAMP_HOURS'} response`)
+        fixture[value] = response.readUInt32BE(0)
+        fixture[supported] = true
+      } catch (error) {
+        if (error instanceof RdmResponseError) fixture[supported] = false
+        else console.warn(`[RDM] ${pid === PID.deviceHours ? 'DEVICE_HOURS' : 'LAMP_HOURS'} for ${fixture.uid}: ${String(error)}`)
+      }
+    }
+    await read(PID.deviceHours, 'deviceHours', 'deviceHoursSupported')
+    await read(PID.lampHours, 'lampHours', 'lampHoursSupported')
   }
   private available(id: string) {
     const fixture = this.fixture(id)

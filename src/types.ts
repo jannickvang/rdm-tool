@@ -125,10 +125,49 @@ export interface Fixture {
   lastSeen: number
   isOnline: boolean
   patchStatus: 'initial' | 'local' | 'external'
+  deviceHours?: number
+  lampHours?: number
+  deviceHoursSupported?: boolean
+  lampHoursSupported?: boolean
   simulatedOnline?: boolean
   error?: string
   reachabilityError?: string
   rdmAvailable?: boolean
+}
+
+export interface FixtureLogEntry {
+  timestamp: number
+  message: string
+  type: 'added' | 'online' | 'offline' | 'hours' | 'label' | 'removed'
+}
+
+export interface TrackedFixture {
+  uid: string
+  label: string
+  manufacturer: string
+  model: string
+  deviceHours?: number
+  lampHours?: number
+  deviceHoursSupported?: boolean
+  lampHoursSupported?: boolean
+  trackedOnlineMinutes: number
+  firstSeen: number
+  lastSeen: number
+  online: boolean
+  historyLog: FixtureLogEntry[]
+}
+
+export interface FixtureDatabase {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+  fixtures: TrackedFixture[]
+}
+
+export interface FixtureDatabaseState {
+  activeId?: string
+  databases: FixtureDatabase[]
 }
 
 export interface Snapshot {
@@ -157,6 +196,15 @@ export interface Bridge {
   setLabel(id: string, label: string): Promise<void>
   readSensor(id: string, number: number): Promise<SensorReading>
   readCustomPid(id: string, pid: number, data: number[]): Promise<CustomPidReading>
+  databaseState(): Promise<FixtureDatabaseState>
+  createDatabase(name: string): Promise<FixtureDatabaseState>
+  renameDatabase(id: string, name: string): Promise<FixtureDatabaseState>
+  deleteDatabase(id: string): Promise<FixtureDatabaseState>
+  activateDatabase(id: string | undefined): Promise<FixtureDatabaseState>
+  enrollFixtures(databaseId: string, ids: string[]): Promise<FixtureDatabaseState>
+  removeFixtures(databaseId: string, uids: string[]): Promise<FixtureDatabaseState>
+  exportDatabase(id: string): Promise<string | undefined>
+  onDatabaseState(callback: (state: FixtureDatabaseState) => void): () => void
   startSacnViewer(universe: number): Promise<void>
   stopSacnViewer(): Promise<void>
   startArtNetViewer(universe: number): Promise<void>
