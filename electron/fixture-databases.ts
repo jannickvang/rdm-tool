@@ -248,7 +248,7 @@ export class FixtureDatabaseStore {
         this.state.databases.push(database)
       } catch (error) { console.warn(`[Fixture database] Could not load ${file}: ${String(error)}`) }
     }
-    this.state.databases.sort((a, b) => a.createdAt - b.createdAt)
+    this.state.databases.sort((a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
     this.state.activeId = this.state.databases.some(database => database.id === activeId) ? activeId : this.state.databases[0]?.id
   }
 
