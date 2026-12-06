@@ -22,6 +22,41 @@ vendor firmware.
 - [Releases](#releases)
 - [Prototype limitations](#prototype-limitations)
 
+## Releases
+
+Published builds are available on the
+[Releases](https://github.com/jannickvang/rdm-tool/releases) page.
+
+A tag push:
+
+1. Runs the tests.
+2. Creates macOS DMGs for Apple silicon and Intel.
+3. Creates a Windows x64 NSIS installer.
+4. Creates a Linux x64 AppImage.
+5. Publishes a GitHub release only after all builds succeed.
+
+### Creating a release
+
+Update the version in `package.json` and `package-lock.json`, commit the change,
+and push a matching tag:
+
+```sh
+npm version 0.2.0 --no-git-tag-version
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The tag must exactly match `v` plus the package version. Hyphenated versions are
+treated as prereleases. The workflow can also be run manually in GitHub Actions
+to test packaging without publishing.
+
+Builds are unsigned, and macOS builds are not notarized. Gatekeeper and Windows
+SmartScreen may warn or block installation. Linux AppImages may require FUSE.
+Verify every download and test it on the target system.
+
+Signing, notarization, and platform-specific packaging require the appropriate
+host tools and credentials.
+
 ## Run the application
 
 Requires Node.js 22.12 or newer.
@@ -454,41 +489,6 @@ npm test       # Run the automated test suite
 npm run build  # Type-check, build, and create an unpacked host build
 npm run dist   # Package for the current host into release/
 ```
-
-## Releases
-
-Published builds are available on the
-[Releases](https://github.com/jannickvang/rdm-tool/releases) page.
-
-A tag push:
-
-1. Runs the tests.
-2. Creates macOS DMGs for Apple silicon and Intel.
-3. Creates a Windows x64 NSIS installer.
-4. Creates a Linux x64 AppImage.
-5. Publishes a GitHub release only after all builds succeed.
-
-### Creating a release
-
-Update the version in `package.json` and `package-lock.json`, commit the change,
-and push a matching tag:
-
-```sh
-npm version 0.2.0 --no-git-tag-version
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-The tag must exactly match `v` plus the package version. Hyphenated versions are
-treated as prereleases. The workflow can also be run manually in GitHub Actions
-to test packaging without publishing.
-
-Builds are unsigned, and macOS builds are not notarized. Gatekeeper and Windows
-SmartScreen may warn or block installation. Linux AppImages may require FUSE.
-Verify every download and test it on the target system.
-
-Signing, notarization, and platform-specific packaging require the appropriate
-host tools and credentials.
 
 ## Contributing and license
 
