@@ -128,14 +128,16 @@ it('badges enrolled fixtures and opens the separate database log window', async 
   window.rdm.databaseState = vi.fn(async () => databaseState)
   await render()
   expect(rows()[0].textContent).toContain('DB')
-  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Logs & Hours'))!)
+  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Database:'))!)
+  await click(Array.from(container.querySelectorAll('[role="menuitem"]')).find(button => button.textContent?.includes('Logs & Hours'))!)
   expect(window.rdm.openDatabaseView).toHaveBeenCalledOnce()
   expect(container.querySelector('.database-modal')).toBeNull()
 })
 
 it('starts read-only LAN web access and shows its URL', async () => {
   await render()
-  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Web Access'))!)
+  await click(Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Database:'))!)
+  await click(Array.from(container.querySelectorAll('[role="menuitem"]')).find(button => button.textContent?.includes('LAN web access'))!)
   const dialog = container.querySelector<HTMLElement>('.web-access-modal')!
   expect(dialog.textContent).toContain('Web access is stopped')
   await click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent?.includes('Start web access'))!)

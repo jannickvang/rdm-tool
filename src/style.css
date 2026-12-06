@@ -70,9 +70,18 @@
 .custom-pid-result span { color: #8994a4; font-size: 9px; }
 .custom-pid-result strong { overflow-wrap: anywhere; color: #cbd5ff; font-size: 12px; }
 .custom-pid-result small { color: #8e99a8; }
-.database-switcher, .database-select { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 10px; border: 1px solid #353b4a; border-radius: 6px; background: #1c222c; color: #b7c3d7; font-size: 10px; }
-.database-switcher span { color: #78818e; }
-.database-switcher select, .database-select select { min-width: 120px; max-width: 190px; border: 0; outline: 0; appearance: none; background: transparent; color: #e0e4ed; font-weight: 600; }
+.database-select { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 10px; border: 1px solid #353b4a; border-radius: 6px; background: #1c222c; color: #b7c3d7; font-size: 10px; }
+.database-select select { min-width: 120px; max-width: 190px; border: 0; outline: 0; appearance: none; background: transparent; color: #e0e4ed; font-weight: 600; }
+.database-toolbar-menu { position: relative; }
+.database-toolbar-trigger span { color: #aab3c2; font-weight: 500; }
+.database-toolbar-trigger strong { color: #e4e8f0; font-weight: 700; }
+.database-toolbar-popover { position: absolute; top: calc(100% + 6px); left: 0; z-index: 31; width: 260px; padding: 5px; border: 1px solid #414a59; border-radius: 6px; background: #202630; box-shadow: 0 12px 30px #0009; }
+.database-toolbar-popover .context-heading { border: 0; }
+.database-toolbar-popover button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px; border: 0; border-radius: 4px; background: transparent; color: #e0e4ed; text-align: left; font-size: 11px; }
+.database-toolbar-popover button:hover, .database-toolbar-popover button:focus-visible { background: #343c4d; }
+.database-toolbar-popover button span { margin-left: auto; color: #8994a4; }
+.database-menu-selector { display: flex; align-items: center; margin: 3px 4px 7px; padding: 7px 8px; border: 1px solid #394150; border-radius: 5px; background: #151a22; }
+.database-menu-selector select { width: 100%; border: 0; outline: 0; appearance: none; background: transparent; color: #e0e4ed; font-size: 11px; font-weight: 600; }
 .database-badge { display: inline-flex; align-items: center; gap: 3px; margin-right: 7px; padding: 2px 4px; border: 1px solid #4a5578; border-radius: 3px; background: #252d45; color: #acbbff; font: 8px 'IBM Plex Mono', monospace; vertical-align: 1px; }
 .database-overlay { z-index: 25; }
 .database-modal { width: min(1280px, 100%); }

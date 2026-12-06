@@ -96,6 +96,8 @@ export default function App() {
   const [nodesOpen, setNodesOpen] = useState(false)
   const [databaseOpen, setDatabaseOpen] = useState(false)
   const [databaseWebOpen, setDatabaseWebOpen] = useState(false)
+  const [databaseToolbarOpen, setDatabaseToolbarOpen] = useState(false)
+  const databaseToolbarRef = useRef<HTMLDivElement>(null)
   const [databaseFixtureIds, setDatabaseFixtureIds] = useState<string[]>([])
   const [databaseState, setDatabaseState] = useState<FixtureDatabaseState>({ databases: [] })
   const [nodesError, setNodesError] = useState('')
@@ -144,6 +146,14 @@ export default function App() {
     const timer = window.setInterval(() => { void window.rdm.interfaces().then(setAdapters).catch(report) }, 3000)
     return () => window.clearInterval(timer)
   }, [report])
+  useEffect(() => {
+    if (!databaseToolbarOpen) return
+    const dismiss = (event: MouseEvent) => { if (!databaseToolbarRef.current?.contains(event.target as Node)) setDatabaseToolbarOpen(false) }
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setDatabaseToolbarOpen(false) }
+    document.addEventListener('mousedown', dismiss)
+    document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('mousedown', dismiss); document.removeEventListener('keydown', key) }
+  }, [databaseToolbarOpen])
   useEffect(() => {
     setSelected(current => {
       const available = current.filter(id => snapshot.fixtures.some(f => f.id === id))
@@ -362,12 +372,21 @@ export default function App() {
             <button className="button secondary" disabled={busy || batchChanging || !snapshot.connected} onClick={() => perform(() => window.rdm.discover(false))}><RefreshCw size={15} /> Discover / Refresh</button>
             <button className="button secondary" disabled={busy || !snapshot.connected || manualPolling || snapshot.polling} onClick={pollNow}><RefreshCw size={15} /> {manualPolling || snapshot.polling ? 'Polling…' : 'Poll now'}</button>
             <button className="button secondary" disabled={batchChanging} onClick={() => { setNodesError(''); setNodesOpen(true) }}><Network size={15} /> Network Nodes</button>
-            <label className="database-switcher"><Database size={15} /><span>Database:</span><select aria-label="Active fixture database" value={databaseState.activeId ?? ''} onChange={event => {
-              if (event.target.value === '__new__') { setDatabaseFixtureIds([]); setDatabaseOpen(true) }
-              else perform(async () => { setDatabaseState(await window.rdm.activateDatabase(event.target.value || undefined)) })
-            }}><option value="">None</option>{databaseState.databases.map(database => <option key={database.id} value={database.id}>{database.name}</option>)}<option value="__new__">+ New Database</option></select><ChevronDown size={13} /></label>
-            <button className="button secondary" onClick={() => perform(() => window.rdm.openDatabaseView())}><History size={15} /> Logs & Hours</button>
-            <button className="button secondary" onClick={() => setDatabaseWebOpen(true)}><Globe2 size={15} /> Web Access</button>
+            <div className="database-toolbar-menu" ref={databaseToolbarRef}>
+              <button className="button secondary database-toolbar-trigger" aria-haspopup="menu" aria-expanded={databaseToolbarOpen} onClick={() => setDatabaseToolbarOpen(open => !open)}><Database size={15} /><span>Database: <strong>{activeDatabase?.name ?? 'None'}</strong></span><ChevronDown size={13} /></button>
+              {databaseToolbarOpen && <div className="database-toolbar-popover" role="menu" aria-label="Database actions">
+                <div className="context-heading">ACTIVE DATABASE</div>
+                <label className="database-menu-selector"><select aria-label="Active fixture database" value={databaseState.activeId ?? ''} onChange={event => {
+                  void run(async () => {
+                    setDatabaseState(await window.rdm.activateDatabase(event.target.value || undefined))
+                    setDatabaseToolbarOpen(false)
+                  }).catch(() => {})
+                }}><option value="">None</option>{databaseState.databases.map(database => <option key={database.id} value={database.id}>{database.name}</option>)}</select><ChevronDown size={13} /></label>
+                <button role="menuitem" onClick={() => { setDatabaseToolbarOpen(false); setDatabaseFixtureIds([]); setDatabaseOpen(true) }}><Plus size={14} /> New database <span>+</span></button>
+                <button role="menuitem" onClick={() => { setDatabaseToolbarOpen(false); void perform(() => window.rdm.openDatabaseView()) }}><History size={14} /> Logs & Hours</button>
+                <button role="menuitem" onClick={() => { setDatabaseToolbarOpen(false); setDatabaseWebOpen(true) }}><Globe2 size={14} /> LAN web access</button>
+              </div>}
+            </div>
             <button className="button secondary" onClick={() => perform(() => window.rdm.openArtNetDevices())}>Art-Net Devices</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('sacn'))}>sACN Viewer</button>
             <button className="button secondary" disabled={snapshot.mode !== 'network' || !snapshot.connected} onClick={() => perform(() => window.rdm.openViewer('artnet'))}>Art-Net Viewer</button>
