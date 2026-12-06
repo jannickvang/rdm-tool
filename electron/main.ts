@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { isIP } from 'node:net'
@@ -136,12 +136,6 @@ function addViewerMenu() {
     role: windowItem?.role ?? 'windowMenu' as const,
     submenu: Menu.buildFromTemplate([
       { id: 'open-network-nodes', label: 'Network Nodes', click: showNetworkNodes },
-      { id: 'open-fixture-databases', label: 'Fixture Logs & Hours', click: () => {
-        void openDatabaseView().catch(error => {
-          console.error('Could not open fixture logs:', error)
-          dialog.showErrorBox('Could not open fixture logs', error instanceof Error ? error.message : String(error))
-        })
-      } },
       { id: 'open-artnet-devices', label: 'Art-Net Devices', click: () => {
         void openArtNetDevices().catch(error => {
           console.error('Could not open Art-Net devices:', error)
@@ -155,8 +149,34 @@ function addViewerMenu() {
       ...(windowItem?.submenu?.items ?? [{ role: 'minimize' as const }, { role: 'close' as const }])
     ])
   }
-  const items = windowItem ? defaultItems.map(item => item === windowItem ? windowMenu : item) : [...defaultItems, windowMenu]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(items))
+  const databaseMenu = {
+    label: 'Database',
+    submenu: Menu.buildFromTemplate([
+      { id: 'open-fixture-databases', label: 'Logs & Hours', click: () => {
+        void openDatabaseView().catch(error => {
+          console.error('Could not open fixture logs:', error)
+          dialog.showErrorBox('Could not open fixture logs', error instanceof Error ? error.message : String(error))
+        })
+      } },
+      { id: 'open-database-web-access', label: 'LAN Web Access…', click: showDatabaseWebAccess }
+    ])
+  }
+  const items: unknown[] = []
+  for (const item of defaultItems) {
+    if (item === windowItem) items.push(windowMenu, databaseMenu)
+    else items.push(item)
+  }
+  if (!windowItem) items.push(windowMenu, databaseMenu)
+  Menu.setApplicationMenu(Menu.buildFromTemplate(items as MenuItemConstructorOptions[]))
+}
+
+function showDatabaseWebAccess() {
+  if (!window) createWindow()
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+  window.webContents.send('rdm:open-database-web')
 }
 
 function showNetworkNodes() {

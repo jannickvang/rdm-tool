@@ -66,10 +66,13 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   const artnet = mocks.menu.getMenuItemById('open-artnet-viewer')!
   const nodes = mocks.menu.getMenuItemById('open-network-nodes')!
   const devices = mocks.menu.getMenuItemById('open-artnet-devices')!
+  const databaseLogs = mocks.menu.getMenuItemById('open-fixture-databases')!
+  const databaseWeb = mocks.menu.getMenuItemById('open-database-web-access')!
   expect(sacn.enabled).toBe(false)
   expect(artnet.enabled).toBe(false)
   expect(mocks.menu.items[0].label).toBe('Edit')
   expect(mocks.menu.items[1].submenu?.items.some(item => item.role === 'minimize')).toBe(true)
+  expect(mocks.menu.items.map(item => item.label)).toEqual(['Edit', 'Window', 'Database'])
   nodes.click!()
   expect(mocks.windows[0].webContents.send).not.toHaveBeenCalledWith('rdm:open-nodes')
   const ready = mocks.on.mock.calls.find(([channel]) => channel === 'rdm:main-ready')![1]
@@ -77,8 +80,12 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-nodes')
   devices.click!()
   devices.click!()
-  expect(mocks.windows).toHaveLength(2)
+  databaseLogs.click!()
+  expect(mocks.windows).toHaveLength(3)
   expect(mocks.windows[1].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'view=artnet-devices' })
+  expect(mocks.windows[2].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'view=fixture-databases' })
+  databaseWeb.click!()
+  expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-database-web')
   mocks.snapshot = { mode: 'network', connected: true }
   mocks.publish(mocks.snapshot)
   expect(sacn.enabled).toBe(true)
@@ -86,10 +93,10 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   sacn.click!()
   sacn.click!()
   artnet.click!()
-  expect(mocks.windows).toHaveLength(5)
-  expect(mocks.windows[2].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=sacn' })
+  expect(mocks.windows).toHaveLength(6)
   expect(mocks.windows[3].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=sacn' })
-  expect(mocks.windows[4].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=artnet' })
+  expect(mocks.windows[4].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=sacn' })
+  expect(mocks.windows[5].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'viewer=artnet' })
   mocks.publish({ mode: 'network', connected: false })
   expect(sacn.enabled).toBe(false)
   expect(artnet.enabled).toBe(false)

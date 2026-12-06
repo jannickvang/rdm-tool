@@ -109,6 +109,7 @@ export default function App() {
   const [draggingFrom, setDraggingFrom] = useState<string | null>(null)
   const report = useCallback((err: unknown) => setError(err instanceof Error ? err.message : String(err)), [])
   useEffect(() => window.rdm.onDatabaseState(setDatabaseState), [])
+  useEffect(() => window.rdm.onOpenDatabaseWeb(() => setDatabaseWebOpen(true)), [])
   useEffect(() => window.rdm.onOpenNodes(() => {
     if (batchChanging) { setError('Wait for the current batch operation to finish.'); return }
     setNodesError('')

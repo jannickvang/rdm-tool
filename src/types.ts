@@ -214,6 +214,7 @@ export interface Bridge {
   startDatabaseWeb(): Promise<DatabaseWebState>
   stopDatabaseWeb(): Promise<DatabaseWebState>
   onDatabaseState(callback: (state: FixtureDatabaseState) => void): () => void
+  onOpenDatabaseWeb(callback: () => void): () => void
   startSacnViewer(universe: number): Promise<void>
   stopSacnViewer(): Promise<void>
   startArtNetViewer(universe: number): Promise<void>
