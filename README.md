@@ -41,9 +41,9 @@ Update the version in `package.json` and `package-lock.json`, commit the change,
 and push a matching tag:
 
 ```sh
-npm version 0.2.0 --no-git-tag-version
-git tag v0.2.0
-git push origin v0.2.0
+npm version 0.3.0 --no-git-tag-version
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 The tag must exactly match `v` plus the package version. Hyphenated versions are
