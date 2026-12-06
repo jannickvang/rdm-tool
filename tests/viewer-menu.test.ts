@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => {
-  type Item = { id?: string; role?: string; label?: string; enabled?: boolean; click?: () => void; submenu?: TestMenu }
+  type Item = { id?: string; role?: string; label?: string; enabled?: boolean; checked?: boolean; type?: string; click?: () => void; submenu?: TestMenu }
   class TestMenu {
     constructor(public items: Item[]) {}
     getMenuItemById(id: string): Item | undefined {
@@ -21,14 +21,15 @@ const mocks = vi.hoisted(() => {
     buildFromTemplate: vi.fn((items: Item[]) => new TestMenu(items)),
     windows: [] as { loadFile: ReturnType<typeof vi.fn>; webContents: { send: ReturnType<typeof vi.fn> } }[],
     on: vi.fn(),
-    snapshot: { mode: 'simulator', connected: true },
+    handle: vi.fn(),
+    snapshot: { mode: 'simulator', connected: true, fixtures: [], nodes: [] },
     publish: (_state: { mode: string; connected: boolean }) => {},
     errorBox: vi.fn()
   }
 })
 
 vi.mock('electron', () => ({
-  app: { whenReady: () => Promise.resolve(), on: vi.fn() },
+  app: { whenReady: () => Promise.resolve(), on: vi.fn(), getPath: () => '/tmp/rdm-tool-viewer-menu-test' },
   BrowserWindow: class {
     webContents = { id: mocks.windows.length + 1, send: vi.fn(), on: vi.fn() }
     loadFile = vi.fn(async () => {})
@@ -46,7 +47,7 @@ vi.mock('electron', () => ({
     setApplicationMenu: (menu: typeof mocks.menu) => { mocks.menu = menu }
   },
   dialog: { showErrorBox: mocks.errorBox },
-  ipcMain: { handle: vi.fn(), on: mocks.on },
+  ipcMain: { handle: mocks.handle, on: mocks.on },
   shell: { openExternal: vi.fn() }
 }))
 
@@ -89,7 +90,7 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-database-web')
   databaseCreate.click!()
   expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-database-create')
-  mocks.snapshot = { mode: 'network', connected: true }
+  mocks.snapshot = { mode: 'network', connected: true, fixtures: [], nodes: [] }
   mocks.publish(mocks.snapshot)
   expect(sacn.enabled).toBe(true)
   expect(artnet.enabled).toBe(true)
@@ -103,4 +104,20 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   mocks.publish({ mode: 'network', connected: false })
   expect(sacn.enabled).toBe(false)
   expect(artnet.enabled).toBe(false)
+  const stateHandler = mocks.handle.mock.calls.find(([channel]) => channel === 'databases:state')?.[1]
+  expect(stateHandler).toBeDefined()
+  stateHandler()
+  stateHandler()
+  expect(mocks.menu.items.filter(item => item.label === 'Database')).toHaveLength(1)
+  expect(mocks.menu.getMenuItemById('open-network-nodes')).toBeDefined()
+  expect(mocks.menu.items[1].submenu?.items.filter(item => item.id === 'open-network-nodes')).toHaveLength(1)
+  const createHandler = mocks.handle.mock.calls.find(([channel]) => channel === 'databases:create')?.[1]
+  const first = await createHandler({}, `Menu Database ${Date.now()}`)
+  const second = await createHandler({}, `Tour Database ${Date.now()}`)
+  const firstItem = mocks.menu.getMenuItemById(`activate-fixture-database-${first.activeId}`)
+  expect(firstItem?.type).toBe('radio')
+  expect(firstItem?.checked).toBe(false)
+  firstItem?.click!()
+  expect(stateHandler().activeId).toBe(first.activeId)
+  expect(mocks.menu.getMenuItemById(`activate-fixture-database-${second.activeId}`)?.checked).toBe(false)
 })

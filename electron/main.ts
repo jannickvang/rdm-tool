@@ -118,11 +118,14 @@ async function openDatabaseView() {
 }
 
 function addViewerMenu() {
-  const defaultItems = Menu.getApplicationMenu()?.items ?? Menu.buildFromTemplate([
+  const currentItems = Menu.getApplicationMenu()?.items ?? Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
     { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, { role: 'help' }
   ]).items
+  const defaultItems = currentItems.filter(item => item.label !== 'Database')
   const windowItem = defaultItems.find(item => item.role?.toLowerCase() === 'windowmenu' || item.role?.toLowerCase() === 'window' || item.label === 'Window')
+  const customWindowIds = new Set(['open-network-nodes', 'open-artnet-devices', 'open-sacn-viewer', 'open-artnet-viewer'])
+  const originalWindowItems = windowItem?.submenu?.items.filter(item => !item.id || !customWindowIds.has(item.id)) ?? []
   const snapshot = controller.snapshot()
   const connected = snapshot.mode === 'network' && snapshot.connected
   const open = (protocol: 'sacn' | 'artnet') => {
@@ -146,7 +149,7 @@ function addViewerMenu() {
       { id: 'open-sacn-viewer', label: 'New sACN Viewer', enabled: connected, click: () => open('sacn') },
       { id: 'open-artnet-viewer', label: 'New Art-Net Viewer', enabled: connected, click: () => open('artnet') },
       { type: 'separator' as const },
-      ...(windowItem?.submenu?.items ?? [{ role: 'minimize' as const }, { role: 'close' as const }])
+      ...(originalWindowItems.length ? originalWindowItems : [{ role: 'minimize' as const }, { role: 'close' as const }])
     ])
   }
   const databaseMenu = {
@@ -156,7 +159,8 @@ function addViewerMenu() {
         type: 'radio' as const,
         label: database.name,
         checked: database.id === databases?.snapshot().activeId,
-        click: () => { getDatabases().activate(database.id); addViewerMenu() }
+        id: `activate-fixture-database-${database.id}`,
+        click: () => getDatabases().activate(database.id)
       })),
       { type: 'separator' as const },
       { id: 'create-fixture-database', label: 'New Database…', click: showDatabaseCreate },
