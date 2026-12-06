@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('rdm', {
   setPersonality: (id: string, value: number) => ipcRenderer.invoke('rdm:personality', id, value),
   setLabel: (id: string, value: string) => ipcRenderer.invoke('rdm:label', id, value),
   readSensor: (id: string, number: number) => ipcRenderer.invoke('rdm:sensor', id, number),
+  readCustomPid: (id: string, pid: number, data: number[]) => ipcRenderer.invoke('rdm:custom-pid', id, pid, data),
   openViewer: (protocol: 'sacn' | 'artnet') => ipcRenderer.invoke('viewer:open', protocol),
   setFlicker: (enabled: boolean) => ipcRenderer.invoke('viewer:flicker', enabled),
   startSacnViewer: (universe: number) => ipcRenderer.invoke('viewer:sacn-start', universe),

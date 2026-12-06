@@ -63,6 +63,13 @@
 .label-modal { width: min(460px, 100%); }
 .label-edit-field { margin-top: 22px; }
 .label-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.custom-pid-reader { border-top: 1px solid #303744; margin-top: 25px; padding-top: 22px; }
+.custom-pid-reader h3 { margin: 7px 0 5px; font-size: 14px; }
+.custom-pid-fields { display: grid; grid-template-columns: 140px 1fr; gap: 12px; margin-top: 17px; }
+.custom-pid-result { display: grid; gap: 7px; margin-top: 14px; padding: 13px; border: 1px solid #343d4a; border-radius: 6px; background: #11161e; font-family: 'IBM Plex Mono', monospace; }
+.custom-pid-result span { color: #8994a4; font-size: 9px; }
+.custom-pid-result strong { overflow-wrap: anywhere; color: #cbd5ff; font-size: 12px; }
+.custom-pid-result small { color: #8e99a8; }
 
 :root { color-scheme: dark; font-family: 'DM Sans', sans-serif; color: #e8ebf1; background: #0a0d12; font-synthesis: none; }
 * { box-sizing: border-box; }

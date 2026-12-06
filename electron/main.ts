@@ -193,6 +193,10 @@ ipcMain.handle('rdm:sensor', (_, id: unknown, number: unknown) => {
   if (typeof id !== 'string' || typeof number !== 'number') throw new Error('Invalid sensor request')
   return controller.readSensor(id, number)
 })
+ipcMain.handle('rdm:custom-pid', (_, id: unknown, pid: unknown, data: unknown) => {
+  if (typeof id !== 'string' || typeof pid !== 'number' || !Array.isArray(data)) throw new Error('Invalid custom PID request')
+  return controller.readCustomPid(id, pid, data)
+})
 ipcMain.handle('viewer:open', (event, protocol: unknown) => {
   if (!window || event.sender !== window.webContents || (protocol !== 'sacn' && protocol !== 'artnet')) throw new Error('Invalid viewer request')
   return openViewer(protocol)

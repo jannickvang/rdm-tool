@@ -57,6 +57,11 @@ export interface SensorReading {
   value: number
 }
 
+export interface CustomPidReading {
+  pid: number
+  data: number[]
+}
+
 export type FlickerState = 'unchanged' | 'higher' | 'lower' | 'returned'
 
 export interface SacnSource {
@@ -151,6 +156,7 @@ export interface Bridge {
   setPersonality(id: string, personality: number): Promise<void>
   setLabel(id: string, label: string): Promise<void>
   readSensor(id: string, number: number): Promise<SensorReading>
+  readCustomPid(id: string, pid: number, data: number[]): Promise<CustomPidReading>
   startSacnViewer(universe: number): Promise<void>
   stopSacnViewer(): Promise<void>
   startArtNetViewer(universe: number): Promise<void>

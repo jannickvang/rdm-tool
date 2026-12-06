@@ -30,7 +30,7 @@ beforeEach(() => {
   setLabel = vi.fn<Bridge['setLabel']>(async () => {})
   window.rdm = {
     openNodeWeb: vi.fn(),
-    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
+    pollNow: vi.fn(), pollArtNet: vi.fn(async () => {}), openArtNetDevices: vi.fn(async () => {}), readSensor: vi.fn(), readCustomPid: vi.fn(), openViewer: vi.fn(async () => {}), setFlicker: vi.fn(async () => {}), startSacnViewer: vi.fn(), stopSacnViewer: vi.fn(async () => {}), startArtNetViewer: vi.fn(async () => {}), stopArtNetViewer: vi.fn(async () => {}), onViewer: vi.fn(() => () => {}), onOpenNodes: vi.fn(() => () => {}), startUniverseCatalog: vi.fn(async () => {}), stopUniverseCatalog: vi.fn(async () => {}), onUniverseCatalog: vi.fn(() => () => {}),
     snapshot: vi.fn(async () => ({ mode: 'simulator' as const, connected: true, interfaceId: '', ...data })),
     interfaces: vi.fn(async () => []), onSnapshot: vi.fn(() => () => {}),
     connect: vi.fn(), discover: vi.fn(), setIdentify, setAddress: vi.fn(),
@@ -90,8 +90,30 @@ it('distinguishes unknown sensor support from a fixture with no sensors', async 
   await click(container.querySelector('[aria-label="Close sensors"]')!)
   popup = await menu(rows()[1])
   await click(Array.from(popup.querySelectorAll('button')).find(button => button.textContent === 'View sensors')!)
-  expect(container.querySelector('[role="dialog"]')?.textContent).toContain('does not advertise any sensors')
+  expect(container.querySelector('[role="dialog"]')?.textContent).toContain('does not advertise any standard sensors')
   expect(window.rdm.readSensor).not.toHaveBeenCalled()
+})
+
+it('reads manufacturer-specific sensor PIDs and displays raw response bytes', async () => {
+  window.rdm.snapshot = vi.fn(async () => ({ mode: 'network' as const, connected: true, interfaceId: 'test', ...data }))
+  window.rdm.readCustomPid = vi.fn(async () => ({ pid: 0x8123, data: [0, 42, 65] }))
+  await render()
+  const popup = await menu(rows()[0])
+  await click(Array.from(popup.querySelectorAll('button')).find(button => button.textContent === 'View sensors')!)
+  const dialog = container.querySelector('[role="dialog"]')!
+  const pid = dialog.querySelector<HTMLInputElement>('[aria-label="Manufacturer PID"]')!
+  const parameterData = dialog.querySelector<HTMLInputElement>('[aria-label="Custom PID parameter bytes"]')!
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    set.call(pid, '0x8123')
+    pid.dispatchEvent(new Event('input', { bubbles: true }))
+    set.call(parameterData, '01 2A')
+    parameterData.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click(Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Read custom PID')!)
+  expect(window.rdm.readCustomPid).toHaveBeenCalledWith(data.fixtures[0].id, 0x8123, [1, 42])
+  expect(dialog.textContent).toContain('00 2A 41')
+  expect(dialog.textContent).toContain('ASCII: .*A')
 })
 
 it('starts the sACN viewer, displays values and releases its listener', async () => {

@@ -702,6 +702,20 @@ export class Controller {
     const value = await read(PID.sensorValue)
     return parseSensor(number, definition, value)
   }
+  async readCustomPid(id: string, pid: number, data: number[]) {
+    if (!Number.isInteger(pid) || pid < 0x8000 || pid > 0xffdf) throw new Error('Invalid manufacturer-specific PID')
+    if (!Array.isArray(data) || data.length > 231 || data.some(byte => !Number.isInteger(byte) || byte < 0 || byte > 255)) throw new Error('Invalid custom PID parameter data')
+    this.available(id)
+    if (this.state.mode !== 'network') throw new Error('Custom PID reads are not available in simulator mode')
+    const route = rdmRoute(this.fixture(id))
+    const generation = this.generation
+    const response = await this.enqueue(0, () => {
+      if (generation !== this.generation) throw new Error('Connection or table changed')
+      this.available(id)
+      return this.get(id, pid, Buffer.from(data), route)
+    })
+    return { pid, data: [...response] }
+  }
   async setIdentify(id: string, value: boolean) {
     return this.enqueue(1, async () => {
       const f = this.available(id)

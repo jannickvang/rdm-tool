@@ -439,7 +439,7 @@ export default function App() {
           </div>
         </section>
       </div>}
-      {sensorFixture && <SensorModal fixture={sensorFixture} connected={snapshot.connected} close={() => setSensorFixtureId(null)} />}
+      {sensorFixture && <SensorModal fixture={sensorFixture} connected={snapshot.connected} network={snapshot.mode === 'network'} close={() => setSensorFixtureId(null)} />}
       {wizard && <PatchModal ids={wizard} fixtures={snapshot.fixtures} close={() => setWizard(null)} report={report} runBackground={runBackground} backgroundErrors={backgroundErrors} />}
     </div>
   )

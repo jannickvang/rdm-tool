@@ -36,6 +36,21 @@ it('reads sensor definition and value through low-priority RDM requests', async 
   } finally { controller['close']() }
 })
 
+it('reads manufacturer-specific PIDs with raw parameter data', async () => {
+  const controller = new Controller(() => {})
+  const fixture = controller['state'].fixtures[0]
+  controller['state'].mode = 'network'
+  const get = vi.fn(async () => Buffer.from([0, 42, 255]))
+  controller['get'] = get
+  try {
+    await expect(controller.readCustomPid(fixture.id, 0x8123, [1, 42])).resolves.toEqual({ pid: 0x8123, data: [0, 42, 255] })
+    expect(get).toHaveBeenCalledWith(fixture.id, 0x8123, Buffer.from([1, 42]), expect.any(Object))
+    await expect(controller.readCustomPid(fixture.id, 0x7fff, [])).rejects.toThrow('manufacturer-specific PID')
+    await expect(controller.readCustomPid(fixture.id, 0xffe0, [])).rejects.toThrow('manufacturer-specific PID')
+    await expect(controller.readCustomPid(fixture.id, 0x8123, [256])).rejects.toThrow('parameter data')
+  } finally { controller['close']() }
+})
+
 it('invalidates cached online status when the selected network adapter disappears', async () => {
   const interfaces = vi.spyOn(os, 'networkInterfaces').mockReturnValue({})
   const publish = vi.fn()
