@@ -152,6 +152,14 @@ function addViewerMenu() {
   const databaseMenu = {
     label: 'Database',
     submenu: Menu.buildFromTemplate([
+      ...(databases?.snapshot().databases ?? []).map(database => ({
+        type: 'radio' as const,
+        label: database.name,
+        checked: database.id === databases?.snapshot().activeId,
+        click: () => { getDatabases().activate(database.id); addViewerMenu() }
+      })),
+      { type: 'separator' as const },
+      { id: 'create-fixture-database', label: 'New Database…', click: showDatabaseCreate },
       { id: 'open-fixture-databases', label: 'Logs & Hours', click: () => {
         void openDatabaseView().catch(error => {
           console.error('Could not open fixture logs:', error)
@@ -177,6 +185,15 @@ function showDatabaseWebAccess() {
   window.show()
   window.focus()
   window.webContents.send('rdm:open-database-web')
+}
+
+function showDatabaseCreate() {
+  if (!window) createWindow()
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+  window.webContents.send('rdm:open-database-create')
 }
 
 function showNetworkNodes() {
@@ -254,7 +271,11 @@ ipcMain.handle('rdm:custom-pid', (_, id: unknown, pid: unknown, data: unknown) =
   if (typeof id !== 'string' || typeof pid !== 'number' || !Array.isArray(data)) throw new Error('Invalid custom PID request')
   return controller.readCustomPid(id, pid, data)
 })
-ipcMain.handle('databases:state', () => getDatabases().snapshot())
+ipcMain.handle('databases:state', () => {
+  const state = getDatabases().snapshot()
+  addViewerMenu()
+  return state
+})
 ipcMain.handle('databases:open-window', event => {
   if (event.sender !== window?.webContents) throw new Error('Invalid database window request')
   return openDatabaseView()
@@ -377,6 +398,7 @@ function getDatabases(): FixtureDatabaseStore {
       for (const databaseWindow of databaseWindows) {
         if (!databaseWindow.isDestroyed()) databaseWindow.webContents.send('databases:state', state)
       }
+      addViewerMenu()
     })
     databases.observe(controller.snapshot().fixtures)
   }

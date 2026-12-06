@@ -68,6 +68,7 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   const devices = mocks.menu.getMenuItemById('open-artnet-devices')!
   const databaseLogs = mocks.menu.getMenuItemById('open-fixture-databases')!
   const databaseWeb = mocks.menu.getMenuItemById('open-database-web-access')!
+  const databaseCreate = mocks.menu.getMenuItemById('create-fixture-database')!
   expect(sacn.enabled).toBe(false)
   expect(artnet.enabled).toBe(false)
   expect(mocks.menu.items[0].label).toBe('Edit')
@@ -86,6 +87,8 @@ it('preserves the Window menu and opens independent viewers when connected', asy
   expect(mocks.windows[2].loadFile).toHaveBeenCalledWith(expect.any(String), { hash: 'view=fixture-databases' })
   databaseWeb.click!()
   expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-database-web')
+  databaseCreate.click!()
+  expect(mocks.windows[0].webContents.send).toHaveBeenCalledWith('rdm:open-database-create')
   mocks.snapshot = { mode: 'network', connected: true }
   mocks.publish(mocks.snapshot)
   expect(sacn.enabled).toBe(true)

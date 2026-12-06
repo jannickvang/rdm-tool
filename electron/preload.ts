@@ -38,6 +38,11 @@ contextBridge.exposeInMainWorld('rdm', {
     ipcRenderer.on('rdm:open-database-web', listener)
     return () => ipcRenderer.removeListener('rdm:open-database-web', listener)
   },
+  onOpenDatabaseCreate: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('rdm:open-database-create', listener)
+    return () => ipcRenderer.removeListener('rdm:open-database-create', listener)
+  },
   openViewer: (protocol: 'sacn' | 'artnet') => ipcRenderer.invoke('viewer:open', protocol),
   setFlicker: (enabled: boolean) => ipcRenderer.invoke('viewer:flicker', enabled),
   startSacnViewer: (universe: number) => ipcRenderer.invoke('viewer:sacn-start', universe),
